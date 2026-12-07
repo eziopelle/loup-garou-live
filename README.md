@@ -17,7 +17,21 @@ pnpm install
 pnpm test        # tests unitaires + 1 000 parties simulées
 pnpm sim         # 10 000 parties simulées (critère de fin de M1)
 pnpm typecheck
+
+pnpm dev:server  # serveur Cloudflare local (wrangler) sur http://localhost:8787, PWA comprise
+pnpm dev:web     # en parallèle : PWA en rechargement à chaud sur http://localhost:5173
+E2E_URL=http://127.0.0.1:8787 pnpm --filter @lg/server test   # essai de bout en bout contre le serveur local
+pnpm deploy      # déploiement sur Cloudflare (offre gratuite) ; demande `wrangler login` la première fois
 ```
+
+## Écrans
+
+- `/` : accueil (rejoindre, ou créer une partie en tant que MJ)
+- `/join/:code` : code ou QR, pseudo, selfie compressé sur le téléphone
+- `/play/:code` : téléphone du joueur (reconnexion automatique par jeton)
+- `/mj/:code` : MJ (QR code, joueurs en direct, salles, composition, timers, lancement)
+- `/plan/:code` : plan public pour la TV
+- `/spectateurs/:code` : vue spectateurs pour la TV, depuis l'ordinateur du MJ
 
 ## Le moteur en bref
 

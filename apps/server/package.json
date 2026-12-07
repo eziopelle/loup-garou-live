@@ -1,0 +1,24 @@
+{
+  "name": "@lg/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "pnpm --filter @lg/web build && wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@lg/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1",
+    "ws": "^8.18.0",
+    "@types/ws": "^8.5.12",
+    "@types/node": "^22.0.0"
+  }
+}

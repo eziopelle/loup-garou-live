@@ -1,0 +1,209 @@
+import { DURATION_KEYS, type DurationKey, type MjView, type Room } from '@lg/engine';
+import QRCode from 'qrcode';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { DURATION_LABELS, PHASE_LABELS, ROLES, roleName } from '../labels';
+import { fmt, tokens, useCountdown, useGame } from '../net';
+
+export function Mj() {
+  const code = useParams().code!.toUpperCase();
+  const game = useGame<MjView>(code, 'mj');
+  const v = game.view;
+
+  if (!tokens.get('mj', code) || game.error?.code === 'BAD_TOKEN')
+    return (
+      <main>
+        <div className="error">Cet appareil n’est pas celui du MJ de la partie {code}.</div>
+        <Link to="/">Accueil</Link>
+      </main>
+    );
+  if (!v) return <main><p className="muted">Connexion…</p></main>;
+  const s = v.state;
+
+  return (
+    <main>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h1>Partie <span className="big">{code}</span></h1>
+        <span><span className={`dot ${game.connected ? '' : 'off'}`} />{PHASE_LABELS[s.phase] ?? s.phase}</span>
+      </div>
+      <div className="row">
+        <a className="button secondary" href={`/plan/${code}`} target="_blank" rel="noreferrer">Ouvrir le plan (TV)</a>
+        <a className="button secondary" href={`/spectateurs/${code}`} target="_blank" rel="noreferrer">Ouvrir la vue spectateurs</a>
+      </div>
+      {game.error && <div className="error">{game.error.message}</div>}
+      {s.status === 'lobby' ? <Lobby v={v} code={code} cmd={game.cmd} /> : <Running v={v} cmd={game.cmd} />}
+    </main>
+  );
+}
+
+function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) => void }) {
+  const s = v.state;
+  const [qr, setQr] = useState('');
+  const joinUrl = `${location.origin}/join/${code}`;
+  useEffect(() => {
+    void QRCode.toDataURL(joinUrl, { margin: 1, width: 240 }).then(setQr);
+  }, [joinUrl]);
+
+  const config = (patch: object) => cmd({ type: 'mj.config', config: patch });
+  const rooms = s.config.rooms;
+  const setRooms = (r: Room[]) => config({ rooms: r });
+  const counts = s.config.roleCounts;
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+
+  const generateRooms = () => {
+    const n = Math.max(s.players.length, 5);
+    setRooms([
+      { id: 'salon', name: 'Salon', number: 0, isLobby: true },
+      ...Array.from({ length: n }, (_, i) => ({ id: `ch${i + 1}`, name: `Chambre ${i + 1}`, number: i + 1, isLobby: false })),
+    ]);
+  };
+
+  return (
+    <>
+      <div className="card row" style={{ alignItems: 'flex-start' }}>
+        {qr && <img src={qr} alt="QR code pour rejoindre" width={180} height={180} style={{ borderRadius: 8 }} />}
+        <div>
+          <p>Les joueurs scannent ce QR code ou vont sur <strong>{location.host}/join</strong> avec le code <strong>{code}</strong>.</p>
+          <p className="muted">Sur iPhone, ajouter l’app à l’écran d’accueil est conseillé mais pas obligatoire.</p>
+        </div>
+      </div>
+
+      <h2>Joueurs ({s.players.length}/20)</h2>
+      <div className="grid">
+        {s.players.map((id) => {
+          const p = s.playersById[id]!;
+          return (
+            <div className="player" key={id}>
+              {p.photoUrl ? <img src={p.photoUrl} alt="" /> : <div className="avatar" />}
+              <div><span className={`dot ${p.connected ? '' : 'off'}`} />{p.pseudo}</div>
+              <button className="secondary small" onClick={() => cmd({ type: 'mj.kick', playerId: id })}>Retirer</button>
+            </div>
+          );
+        })}
+      </div>
+
+      <h2>Salles</h2>
+      <div className="card">
+        <p className="muted">Une chambre par joueur, plus le salon. Les numéros servent aux voisinages (Montreur d’ours).</p>
+        <table>
+          <thead><tr><th>N°</th><th>Nom</th><th>Salon</th><th /></tr></thead>
+          <tbody>
+            {rooms.map((r, i) => (
+              <tr key={r.id}>
+                <td><input type="number" defaultValue={r.number} onBlur={(e) => setRooms(rooms.map((x, j) => (j === i ? { ...x, number: Number(e.target.value) } : x)))} /></td>
+                <td><input defaultValue={r.name} onBlur={(e) => setRooms(rooms.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></td>
+                <td><input type="radio" checked={r.isLobby} onChange={() => setRooms(rooms.map((x, j) => ({ ...x, isLobby: j === i })))} /></td>
+                <td><button className="secondary small" onClick={() => setRooms(rooms.filter((_, j) => j !== i))}>✕</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="row" style={{ marginTop: 10 }}>
+          <button className="secondary small" onClick={generateRooms}>Générer salon + {Math.max(s.players.length, 5)} chambres</button>
+          <button
+            className="secondary small"
+            onClick={() => {
+              const n = Math.max(0, ...rooms.map((r) => r.number)) + 1;
+              setRooms([...rooms, { id: `ch${Date.now()}`, name: `Chambre ${n}`, number: n, isLobby: rooms.length === 0 }]);
+            }}
+          >
+            Ajouter une pièce
+          </button>
+        </div>
+      </div>
+
+      <h2>Composition ({total} rôles pour {s.players.length} joueurs)</h2>
+      <div className="card">
+        <table>
+          <tbody>
+            {ROLES.map((r) => (
+              <tr key={r.id}>
+                <td>{r.name}{r.exactCount ? ` (par ${r.exactCount})` : ''}</td>
+                <td>
+                  <input
+                    type="number"
+                    min={0}
+                    step={r.exactCount ?? 1}
+                    value={counts[r.id] ?? 0}
+                    onChange={(e) => config({ roleCounts: { ...counts, [r.id]: Math.max(0, Number(e.target.value) || 0) } })}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Timers (secondes)</h2>
+      <div className="card">
+        <table>
+          <tbody>
+            {DURATION_KEYS.map((k: DurationKey) => (
+              <tr key={k}>
+                <td>{DURATION_LABELS[k]}</td>
+                <td>
+                  <input
+                    type="number"
+                    min={0}
+                    defaultValue={s.config.durations[k]}
+                    onBlur={(e) => config({ durations: { ...s.config.durations, [k]: Math.max(0, Number(e.target.value) || 0) } })}
+                  />
+                </td>
+                <td className="muted">{fmt(s.config.durations[k] * 1000)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {v.configErrors.length > 0 && (
+        <ul className="errors">{v.configErrors.map((e) => <li key={e}>{e}</li>)}</ul>
+      )}
+      <button disabled={v.configErrors.length > 0} onClick={() => cmd({ type: 'mj.start' })}>Prêt : lancer la partie</button>
+    </>
+  );
+}
+
+function Running({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
+  const s = v.state;
+  const left = useCountdown(s.deadline, s.pausedRemaining !== null, s.pausedRemaining);
+  const roomName = (id: string | null) => s.config.rooms.find((r) => r.id === id)?.name ?? '—';
+  return (
+    <>
+      <div className="card">
+        <p className="timer">{fmt(left)}</p>
+        <p>{s.step?.label ?? (s.status === 'over' ? `Victoire : ${s.winner}` : '')}{s.step?.sub === 'return' ? ' (retour)' : ''}</p>
+        {s.status === 'running' && (
+          <div className="row">
+            {s.pausedRemaining === null ? (
+              <button className="secondary" onClick={() => cmd({ type: 'mj.control', op: 'pause' })}>Pause</button>
+            ) : (
+              <button onClick={() => cmd({ type: 'mj.control', op: 'resume' })}>Reprendre</button>
+            )}
+            <button className="secondary" onClick={() => cmd({ type: 'mj.control', op: 'addTime', seconds: 30 })}>+30 s</button>
+            <button className="secondary" onClick={() => cmd({ type: 'mj.control', op: 'skipStep' })}>Passer l’étape</button>
+          </div>
+        )}
+        <p className="muted">Les écrans de saisie du MJ (victime des loups, potions, égalité) arrivent au jalon M3.</p>
+      </div>
+      <h2>Carte des lieux</h2>
+      <table>
+        <thead><tr><th>Joueur</th><th>Rôle</th><th>Chambre</th><th>Où</th><th /></tr></thead>
+        <tbody>
+          {s.players.map((id) => {
+            const p = s.playersById[id]!;
+            return (
+              <tr key={id} style={{ opacity: p.alive ? 1 : 0.45 }}>
+                <td><span className={`dot ${p.connected ? '' : 'off'}`} />{p.pseudo}</td>
+                <td>{roleName(p.roleId)}</td>
+                <td>{roomName(p.roomId)}</td>
+                <td>{roomName(v.map[id] ?? null)}</td>
+                <td>{p.alive ? '' : 'mort'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
+  );
+}
