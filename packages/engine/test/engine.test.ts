@@ -1,0 +1,301 @@
+import { describe, expect, it } from 'vitest';
+import { createGame } from '../src/index.js';
+import { Game, engine, rooms } from './helpers.js';
+
+const BASIC = { werewolf: 2, seer: 1, witch: 1, villager: 2 };
+
+describe('Lobby', () => {
+  it('accepte les joueurs et refuse les pseudos en double', () => {
+    const g = new Game(createGame({ id: 'g', code: 'C' }));
+    g.ok({ type: 'player.join', playerId: 'a', pseudo: 'Alice' });
+    expect(g.err({ type: 'player.join', playerId: 'b', pseudo: 'alice' })).toBe('PSEUDO_TAKEN');
+    expect(g.state.players).toEqual(['a']);
+  });
+
+  it('refuse plus de 20 joueurs', () => {
+    const g = new Game(createGame({ id: 'g', code: 'C' }));
+    for (let i = 0; i < 20; i++) g.ok({ type: 'player.join', playerId: `p${i}`, pseudo: `P${i}` });
+    expect(g.err({ type: 'player.join', playerId: 'x', pseudo: 'X' })).toBe('GAME_FULL');
+  });
+
+  it("ne lance qu'avec une configuration valide", () => {
+    const g = Game.lobby(6, { werewolf: 2, villager: 3 }); // 5 rôles pour 6 joueurs
+    expect(g.err({ type: 'mj.start', seed: 1 })).toBe('INVALID_CONFIG');
+    g.ok({ type: 'mj.config', config: { roleCounts: BASIC, rooms: rooms(5) } }); // 5 chambres
+    expect(g.err({ type: 'mj.start', seed: 1 })).toBe('INVALID_CONFIG');
+    g.ok({ type: 'mj.config', config: { rooms: rooms(6) } });
+    expect(engine.validateConfig(g.state)).toEqual([]);
+    g.ok({ type: 'mj.start', seed: 1 });
+    expect(g.state.status).toBe('running');
+  });
+
+  it('refuse moins de 5 joueurs et trop de loups', () => {
+    const g = Game.lobby(4, { werewolf: 1, villager: 3 });
+    expect(engine.validateConfig(g.state).join()).toMatch(/entre 5 et 20/);
+    const h = Game.lobby(6, { werewolf: 3, villager: 3 });
+    expect(engine.validateConfig(h.state).join()).toMatch(/Trop de loups/);
+  });
+
+  it('les timers sont réglables au lobby', () => {
+    const g = Game.lobby(6, BASIC);
+    g.ok({ type: 'mj.config', config: { durations: { ...g.state.config.durations, launch: 10 } } });
+    g.ok({ type: 'mj.start', seed: 3 });
+    expect(g.state.deadline! - g.now).toBe(10_000);
+  });
+});
+
+describe('Lancement et nuit', () => {
+  it('attribue un rôle et une chambre différente à chacun', () => {
+    const g = Game.started(6, BASIC);
+    const ps = g.state.players.map((id) => g.state.playersById[id]!);
+    expect(new Set(ps.map((p) => p.roomId)).size).toBe(6);
+    expect(ps.filter((p) => p.roleId === 'werewolf')).toHaveLength(2);
+    expect(g.stepId).toBe('launch');
+    expect(g.state.deadline! - g.now).toBe(120_000);
+  });
+
+  it('enchaîne Voyante → Loups → Sorcière, puis l’aube et le vote', () => {
+    const g = Game.started(6, BASIC);
+    const order: string[] = [];
+    for (let i = 0; i < 20 && g.state.phase !== 'vote'; i++) {
+      if (g.state.step && g.state.step.sub === 'act') order.push(g.state.step.defId);
+      g.finishSub();
+    }
+    expect(order).toEqual(['launch', 'seer.visit', 'wolves.kill', 'witch.potions', 'dawn']);
+    expect(g.stepId).toBe('vote');
+  });
+
+  it('loups puis Sorcière : la potion de vie sauve la victime', () => {
+    const g = Game.started(6, BASIC);
+    const victim = g.others(...g.withRole('werewolf'), g.one('witch'))[0]!;
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: victim });
+    expect(g.state.step!.sub).toBe('return'); // validé avant les 3 min : le retour commence
+    g.until('witch.potions');
+    g.ok({ type: 'mj.action', actionType: 'save', targetId: victim });
+    g.until('vote');
+    expect(g.alive(victim)).toBe(true);
+    expect(g.state.playersById[g.one('witch')]!.roleState.lifeUsed).toBe(true);
+  });
+
+  it('la Sorcière peut utiliser ses deux potions la même nuit', () => {
+    const g = Game.started(8, { werewolf: 2, witch: 1, villager: 5 });
+    const [v1, v2] = g.others(...g.withRole('werewolf'), g.one('witch'));
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: v1! });
+    g.until('witch.potions');
+    g.ok({ type: 'mj.action', actionType: 'save', targetId: v1! });
+    expect(g.state.step!.sub).toBe('act');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: v2! });
+    expect(g.state.step!.sub).toBe('return');
+    g.until('vote');
+    expect(g.alive(v1!)).toBe(true);
+    expect(g.alive(v2!)).toBe(false);
+  });
+
+  it('Sorcière sans potion : son étape a quand même lieu, sans action', () => {
+    const g = Game.started(8, { werewolf: 2, witch: 1, villager: 5 });
+    const witch = g.one('witch');
+    g.state.playersById[witch]!.roleState = { lifeUsed: true, deathUsed: true };
+    g.until('witch.potions');
+    expect(engine.availableActionTypes(g.state, 'mj')).toEqual([]);
+    expect(g.state.deadline! - g.now).toBe(180_000);
+  });
+
+  it('pas de victime si les loups ne choisissent pas', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    expect(g.state.players.every((id) => g.alive(id))).toBe(true);
+  });
+
+  it('la Voyante choisit une pièce occupée ; seul le MJ voit son déplacement', () => {
+    const g = Game.started(6, BASIC);
+    const seer = g.one('seer');
+    g.until('seer.visit');
+    const targets = engine.targetsFor(g.state, seer, 'visit');
+    expect(targets).toHaveLength(5);
+    expect(targets).not.toContain(g.state.playersById[seer]!.roomId);
+    g.ok({ type: 'player.action', playerId: seer, actionType: 'visit', targetId: targets[0]! });
+    expect(g.state.locations[seer]).toBe(targets[0]);
+    expect(g.last!.events.some((e) => e.type === 'map.move' && e.visibility.to === 'mj')).toBe(true);
+    expect(g.last!.events.some((e) => e.type === 'map.move' && e.visibility.to !== 'mj')).toBe(false);
+  });
+
+  it('le signal wake ne part qu’aux acteurs, le timer à tous', () => {
+    const g = Game.started(6, BASIC);
+    const r = g.finishSub(); // fin du lancement → Voyante
+    const wake = r.events.find((e) => e.type === 'wake')!;
+    expect(wake.visibility).toEqual({ to: 'players', ids: [g.one('seer')] });
+    expect(r.events.find((e) => e.type === 'timer')!.visibility).toEqual({ to: 'all' });
+  });
+
+  it('refuse une action d’un joueur qui n’est pas acteur', () => {
+    const g = Game.started(6, BASIC);
+    g.until('seer.visit');
+    const other = g.withRole('villager')[0]!;
+    expect(g.err({ type: 'player.action', playerId: other, actionType: 'visit', targetId: 'r1' })).toBe('NOT_ACTOR');
+  });
+});
+
+describe('Jour et vote', () => {
+  it('élimine le joueur le plus voté après 15 s de révélation', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    const target = g.withRole('werewolf')[0]!;
+    g.everyoneVotes(target);
+    g.finishSub();
+    expect(g.stepId).toBe('reveal');
+    expect(g.alive(target)).toBe(true);
+    g.finishSub();
+    expect(g.alive(target)).toBe(false);
+    expect(g.state.playersById[target]!.revealedRole).toBe('werewolf');
+  });
+
+  it('refuse un vote après la deadline (VOTE_CLOSED)', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    const voter = g.state.vote!.voters[0]!;
+    g.now = g.state.deadline!;
+    expect(g.err({ type: 'player.vote', playerId: voter, targetId: voter })).toBe('VOTE_CLOSED');
+  });
+
+  it('le dernier vote remplace le précédent ; un mort ne vote pas', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    const [a, b, c] = g.state.vote!.voters as [string, string, string];
+    g.ok({ type: 'player.vote', playerId: a, targetId: b });
+    g.ok({ type: 'player.vote', playerId: a, targetId: c });
+    expect(g.state.vote!.ballots[a]).toBe(c);
+    g.ok({ type: 'mj.override', op: 'kill', playerId: a });
+    expect(g.err({ type: 'player.vote', playerId: a, targetId: b })).toBe('CANNOT_VOTE');
+  });
+
+  it('égalité : le MJ relance un second tour limité aux ex aequo, puis tranche', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    const [a, b, ...rest] = g.state.vote!.voters as string[];
+    g.ok({ type: 'player.vote', playerId: a!, targetId: b! });
+    g.ok({ type: 'player.vote', playerId: b!, targetId: a! });
+    g.finishSub();
+    expect(g.stepId).toBe('tie');
+    g.ok({ type: 'mj.tieBreak', mode: 'revote' });
+    expect(g.stepId).toBe('vote');
+    expect(g.state.vote!.round).toBe(2);
+    expect(g.state.vote!.candidates.sort()).toEqual([a, b].sort());
+    expect(g.state.deadline! - g.now).toBe(120_000);
+    expect(g.err({ type: 'player.vote', playerId: rest[0]!, targetId: rest[1]! })).toBe('INVALID_TARGET');
+    g.ok({ type: 'player.vote', playerId: a!, targetId: b! });
+    g.ok({ type: 'player.vote', playerId: b!, targetId: a! });
+    g.finishSub();
+    expect(g.stepId).toBe('tie');
+    expect(g.err({ type: 'mj.tieBreak', mode: 'revote' })).toBe('INVALID_ACTION');
+    g.ok({ type: 'mj.tieBreak', mode: 'decide', playerId: a! });
+    expect(g.stepId).toBe('reveal');
+    g.finishSub();
+    expect(g.alive(a!)).toBe(false);
+  });
+
+  it('retour aux chambres puis nouvelle nuit', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    g.finishSub();
+    expect(g.stepId).toBe('return');
+    expect(g.state.deadline! - g.now).toBe(90_000);
+    g.finishSub();
+    expect(g.state.phase).toBe('night');
+    expect(g.state.nightNumber).toBe(2);
+  });
+});
+
+describe('Victoire', () => {
+  it('le village gagne quand il n’y a plus de loup', () => {
+    const g = Game.started(6, { werewolf: 1, villager: 5 });
+    g.until('vote');
+    g.everyoneVotes(g.one('werewolf'));
+    g.finishSub();
+    g.finishSub();
+    expect(g.state.status).toBe('over');
+    expect(g.state.winner).toBe('village');
+  });
+
+  it('les loups gagnent dès l’aube quand ils sont aussi nombreux', () => {
+    const g = Game.started(5, { werewolf: 2, villager: 3 });
+    const victim = g.withRole('villager')[0]!;
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: victim });
+    g.until('dawn');
+    g.finishSub();
+    expect(g.state.winner).toBe('wolves');
+  });
+});
+
+describe('Pouvoirs du MJ', () => {
+  it('pause, reprise, ajout de temps et passer une étape', () => {
+    const g = Game.started(6, BASIC);
+    g.wait(20_000);
+    g.ok({ type: 'mj.control', op: 'pause' });
+    expect(g.state.pausedRemaining).toBe(100_000);
+    g.wait(500_000);
+    expect(g.stepId).toBe('launch'); // le temps est figé
+    g.ok({ type: 'mj.control', op: 'addTime', seconds: 30 });
+    g.ok({ type: 'mj.control', op: 'resume' });
+    expect(g.state.deadline! - g.now).toBe(130_000);
+    g.ok({ type: 'mj.control', op: 'skipStep' });
+    expect(g.stepId).toBe('seer.visit');
+  });
+
+  it('tuer et ressusciter sont tracés dans le journal', () => {
+    const g = Game.started(8, { werewolf: 2, villager: 6 });
+    const v = g.withRole('villager')[0]!;
+    g.ok({ type: 'mj.override', op: 'kill', playerId: v });
+    expect(g.alive(v)).toBe(false);
+    g.ok({ type: 'mj.override', op: 'revive', playerId: v });
+    expect(g.alive(v)).toBe(true);
+    expect(g.state.log.filter((e) => e.type === 'mj.override')).toHaveLength(2);
+  });
+
+  it('un acteur tué en pleine étape est retiré ; sans acteur l’étape se termine', () => {
+    const g = Game.started(6, BASIC);
+    g.until('seer.visit');
+    g.ok({ type: 'mj.override', op: 'kill', playerId: g.one('seer') });
+    expect(g.stepId).toBe('wolves.kill');
+  });
+
+  it('le moteur est pur : l’état d’entrée n’est jamais modifié', () => {
+    const g = Game.started(6, BASIC);
+    const before = JSON.stringify(g.state);
+    engine.tick(g.state, g.now + 10_000_000);
+    engine.reduce(g.state, { type: 'mj.control', op: 'pause' }, g.now);
+    expect(JSON.stringify(g.state)).toBe(before);
+  });
+
+  it('une partie est rejouable : même graine et mêmes commandes, même état', () => {
+    const a = Game.started(10, { werewolf: 3, seer: 1, witch: 1, villager: 5 }, 7);
+    const b = Game.started(10, { werewolf: 3, seer: 1, witch: 1, villager: 5 }, 7);
+    a.until('vote');
+    b.until('vote');
+    expect(JSON.stringify(a.state)).toBe(JSON.stringify(b.state));
+  });
+
+  it('reprise après redémarrage : un tick tardif rattrape les deadlines absolues', () => {
+    const g = Game.started(6, BASIC);
+    const late = engine.tick(g.state, g.now + 120_000 + 120_000 + 5_000).state;
+    // lancement (2 min) puis Voyante (2 min) écoulés : on est aux loups, démarrés à l'heure prévue
+    expect(late.step!.defId).toBe('wolves.kill');
+    expect(late.deadline).toBe(g.now + 240_000 + 180_000);
+  });
+});
+
+describe('Discussion des morts', () => {
+  it('ouverte aux seuls morts, pendant le vote', () => {
+    const g = Game.started(8, { werewolf: 2, villager: 6 });
+    const v = g.withRole('villager')[0]!;
+    const w = g.one('werewolf');
+    g.ok({ type: 'mj.override', op: 'kill', playerId: v });
+    expect(g.err({ type: 'dead.chat', playerId: v, text: 'coucou' })).toBe('CHAT_CLOSED');
+    g.until('vote');
+    expect(g.err({ type: 'dead.chat', playerId: w, text: 'je suis vivant' })).toBe('NOT_DEAD');
+    const r = g.ok({ type: 'dead.chat', playerId: v, text: 'coucou' });
+    expect(r.events.find((e) => e.type === 'dead.chat')!.visibility).toEqual({ to: 'spectators' });
+  });
+});

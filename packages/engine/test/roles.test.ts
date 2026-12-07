@@ -1,0 +1,263 @@
+import { describe, expect, it } from 'vitest';
+import { Game, engine } from './helpers.js';
+
+const roomNumber = (g: Game, id: string) =>
+  g.state.config.rooms.find((r) => r.id === g.state.playersById[id]!.roomId)!.number;
+
+describe('Cupidon', () => {
+  it('lie deux amoureux, le plus petit numéro rejoint l’autre, 30 s de retour en fin de nuit', () => {
+    const g = Game.started(8, { werewolf: 2, cupid: 1, seer: 1, villager: 4 });
+    const cupid = g.one('cupid');
+    g.until('cupid.pair');
+    expect(g.state.deadline! - g.now).toBe(60_000);
+    const [a, b] = g.others(cupid) as [string, string];
+    g.ok({ type: 'player.action', playerId: cupid, actionType: 'pair', targetIds: [a, b] });
+    expect(g.stepId).toBe('cupid.meet');
+    const mover = roomNumber(g, a) < roomNumber(g, b) ? a : b;
+    const host = mover === a ? b : a;
+    expect(g.state.locations[mover]).toBe(g.state.playersById[host]!.roomId);
+    expect(g.state.deadline! - g.now).toBe(60_000);
+    const order: string[] = [];
+    while (g.state.phase === 'night') {
+      if (g.state.step?.sub === 'act') order.push(g.stepId!);
+      g.finishSub();
+    }
+    expect(order.at(-1)).toBe('cupid.return');
+    expect(order).toEqual(['cupid.meet', 'seer.visit', 'wolves.kill', 'cupid.return']);
+    expect(g.state.locations[mover]).toBeUndefined();
+  });
+
+  it('si un amoureux meurt, l’autre meurt de chagrin', () => {
+    const g = Game.started(8, { werewolf: 2, cupid: 1, villager: 5 });
+    const [a, b] = g.withRole('villager') as [string, string];
+    g.until('cupid.pair');
+    g.ok({ type: 'player.action', playerId: g.one('cupid'), actionType: 'pair', targetIds: [a, b] });
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: a });
+    g.until('vote');
+    expect(g.alive(a)).toBe(false);
+    expect(g.alive(b)).toBe(false);
+    expect(g.state.deaths.find((d) => d.playerId === b)!.cause).toBe('love');
+  });
+
+  it('un couple loup + villageois gagne s’il reste les deux derniers', () => {
+    const g = Game.started(5, { werewolf: 1, cupid: 1, villager: 3 });
+    const wolf = g.one('werewolf');
+    const vill = g.withRole('villager')[0]!;
+    g.until('cupid.pair');
+    g.ok({ type: 'player.action', playerId: g.one('cupid'), actionType: 'pair', targetIds: [wolf, vill] });
+    for (const id of g.others(wolf, vill).slice(0, -1)) g.ok({ type: 'mj.override', op: 'kill', playerId: id });
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: g.others(wolf, vill)[0]! });
+    g.until('dawn');
+    g.finishSub();
+    expect(g.state.winner).toBe('lovers');
+  });
+});
+
+describe('Chasseur', () => {
+  it('tué la nuit, il tire à l’aube pendant 1 min', () => {
+    const g = Game.started(8, { werewolf: 2, hunter: 1, villager: 5 });
+    const hunter = g.one('hunter');
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: hunter });
+    g.until('hunter.shoot');
+    expect(g.state.deadline! - g.now).toBe(60_000);
+    const target = g.withRole('werewolf')[0]!;
+    expect(engine.targetsFor(g.state, hunter, 'shoot')).not.toContain(hunter);
+    g.ok({ type: 'player.action', playerId: hunter, actionType: 'shoot', targetId: target });
+    expect(g.alive(target)).toBe(false);
+    expect(g.stepId).toBe('vote');
+  });
+});
+
+describe('Bouc émissaire', () => {
+  it('en cas d’égalité c’est lui qui meurt, et il choisit les votants du lendemain', () => {
+    const g = Game.started(8, { werewolf: 2, scapegoat: 1, villager: 5 });
+    const goat = g.one('scapegoat');
+    g.until('vote');
+    const [a, b] = g.others(goat) as [string, string];
+    g.ok({ type: 'player.vote', playerId: a, targetId: b });
+    g.ok({ type: 'player.vote', playerId: b, targetId: a });
+    g.finishSub();
+    expect(g.alive(goat)).toBe(false);
+    expect(g.stepId).toBe('scapegoat.choose');
+    g.ok({ type: 'player.action', playerId: goat, actionType: 'allow', targetIds: [a] });
+    g.until('vote');
+    expect(g.state.vote!.voters).toEqual([a]);
+  });
+
+  it('une fois mort, la règle d’égalité normale revient', () => {
+    const g = Game.started(8, { werewolf: 2, scapegoat: 1, villager: 5 });
+    g.ok({ type: 'mj.override', op: 'kill', playerId: g.one('scapegoat') });
+    g.until('vote');
+    const [a, b] = g.state.vote!.voters as [string, string];
+    g.ok({ type: 'player.vote', playerId: a, targetId: b });
+    g.ok({ type: 'player.vote', playerId: b, targetId: a });
+    g.finishSub();
+    expect(g.stepId).toBe('tie');
+  });
+});
+
+describe('Idiot du village', () => {
+  it('voté par le village : révélé, survit, ne vote plus', () => {
+    const g = Game.started(8, { werewolf: 2, idiot: 1, villager: 5 });
+    const idiot = g.one('idiot');
+    g.until('vote');
+    g.everyoneVotes(idiot);
+    g.finishSub();
+    expect(g.alive(idiot)).toBe(true);
+    expect(g.state.playersById[idiot]!.revealedRole).toBe('idiot');
+    g.until('vote');
+    expect(g.state.vote!.voters).not.toContain(idiot);
+  });
+});
+
+describe('Vieille branche (Ancien)', () => {
+  it('survit à la première attaque des loups, pas à la deuxième', () => {
+    const g = Game.started(8, { werewolf: 2, elder: 1, villager: 5 });
+    const elder = g.one('elder');
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: elder });
+    g.until('vote');
+    expect(g.alive(elder)).toBe(true);
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: elder });
+    g.until('vote');
+    expect(g.alive(elder)).toBe(false);
+  });
+
+  it('éliminé par le village : les villageois perdent leurs pouvoirs', () => {
+    const g = Game.started(8, { werewolf: 2, elder: 1, seer: 1, villager: 4 });
+    g.until('vote');
+    g.everyoneVotes(g.one('elder'));
+    g.finishSub();
+    g.finishSub();
+    expect(g.state.flags.villagePowersLost).toBe(true);
+    g.until('wolves.kill');
+    // La Voyante ne s'est réveillée que la première nuit.
+    expect(g.state.log.filter((e) => e.type === 'step.start' && e.payload.label === 'La Voyante se réveille')).toHaveLength(1);
+  });
+});
+
+describe('Costaud (Colosse)', () => {
+  it('désigné par les loups, il entre dans la pièce d’un loup : ce loup meurt ; la Sorcière ne peut pas le sauver', () => {
+    const g = Game.started(10, { werewolf: 3, colossus: 1, witch: 1, villager: 5 });
+    const colossus = g.one('colossus');
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: colossus });
+    g.until('colossus.strike');
+    expect(g.state.deadline! - g.now).toBe(60_000);
+    const wolfRooms = engine.targetsFor(g.state, colossus, 'strike');
+    expect(wolfRooms).toHaveLength(3);
+    const wolf = g.withRole('werewolf').find((w) => g.state.playersById[w]!.roomId === wolfRooms[0])!;
+    g.ok({ type: 'player.action', playerId: colossus, actionType: 'strike', targetId: wolfRooms[0]! });
+    expect(g.state.step!.sub).toBe('return');
+    expect(g.state.deadline! - g.now).toBe(30_000);
+    g.until('witch.potions');
+    expect(engine.targetsFor(g.state, 'mj', 'save')).toEqual([]);
+    g.until('vote');
+    expect(g.alive(colossus)).toBe(false);
+    expect(g.alive(wolf)).toBe(false);
+  });
+
+  it('le plan public ne trahit pas l’étape du Costaud', () => {
+    const g = Game.started(8, { werewolf: 2, colossus: 1, villager: 5 });
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: g.one('colossus') });
+    g.until('colossus.strike');
+    expect(g.state.step!.publicLabel).toBe('La nuit continue');
+  });
+});
+
+describe("Montreur d'ours", () => {
+  it('grogne si un voisin (numéro de pièce, avec boucle) est un loup', () => {
+    // On force les pièces : montreur en 1, loup en 5 (dernière pièce) => voisins par la boucle.
+    const g = Game.started(5, { werewolf: 1, 'bear-tamer': 1, villager: 3 });
+    const bear = g.one('bear-tamer');
+    const wolf = g.one('werewolf');
+    const vills = g.withRole('villager');
+    const assign: [string, string][] = [[bear, 'r1'], [vills[0]!, 'r2'], [vills[1]!, 'r3'], [vills[2]!, 'r4'], [wolf, 'r5']];
+    for (const [id, room] of assign) g.state.playersById[id]!.roomId = room;
+    g.until('vote');
+    expect(g.state.log.some((e) => e.type === 'bear.growl' && e.visibility.to === 'all')).toBe(true);
+  });
+
+  it('ne grogne pas si aucun voisin n’est un loup', () => {
+    const g = Game.started(6, { werewolf: 1, 'bear-tamer': 1, villager: 4 });
+    const bear = g.one('bear-tamer');
+    const wolf = g.one('werewolf');
+    const vills = g.withRole('villager');
+    const assign: [string, string][] = [[bear, 'r1'], [vills[0]!, 'r2'], [wolf, 'r3'], [vills[1]!, 'r4'], [vills[2]!, 'r5'], [vills[3]!, 'r6']];
+    for (const [id, room] of assign) g.state.playersById[id]!.roomId = room;
+    g.until('vote');
+    expect(g.state.log.some((e) => e.type === 'bear.growl')).toBe(false);
+  });
+});
+
+describe('Ange', () => {
+  it('éliminé au premier vote : il gagne et la partie s’arrête', () => {
+    const g = Game.started(8, { werewolf: 2, angel: 1, villager: 5 });
+    g.until('vote');
+    g.everyoneVotes(g.one('angel'));
+    g.finishSub();
+    g.finishSub();
+    expect(g.state.status).toBe('over');
+    expect(g.state.winner).toBe('angel');
+  });
+
+  it('éliminé plus tard : simple villageois', () => {
+    const g = Game.started(10, { werewolf: 2, angel: 1, villager: 7 });
+    g.until('vote');
+    g.finishSub();
+    g.until('vote');
+    g.everyoneVotes(g.one('angel'));
+    g.finishSub();
+    g.finishSub();
+    expect(g.state.winner).toBeNull();
+  });
+});
+
+describe('Servante dévouée', () => {
+  it('prend le rôle de l’éliminé, dont le rôle reste caché', () => {
+    const g = Game.started(8, { werewolf: 2, maid: 1, seer: 1, villager: 4 });
+    const maid = g.one('maid');
+    const seer = g.one('seer');
+    g.until('vote');
+    g.everyoneVotes(seer);
+    g.finishSub();
+    expect(g.stepId).toBe('reveal');
+    expect(g.state.step!.actors).toEqual([maid]);
+    g.ok({ type: 'player.action', playerId: maid, actionType: 'take', targetId: seer });
+    g.finishSub();
+    expect(g.alive(seer)).toBe(false);
+    expect(g.state.playersById[seer]!.revealedRole).toBeNull();
+    expect(g.state.playersById[maid]!.roleId).toBe('seer');
+    expect(g.state.playersById[maid]!.publicTag).toBe('maid');
+    g.until('seer.visit');
+    expect(g.state.step!.actors).toEqual([maid]);
+  });
+
+  it('la pause de 15 s a lieu même sans Servante', () => {
+    const g = Game.started(6, { werewolf: 1, villager: 5 });
+    g.until('vote');
+    g.everyoneVotes(g.withRole('villager')[0]!);
+    g.finishSub();
+    expect(g.stepId).toBe('reveal');
+    expect(g.state.deadline! - g.now).toBe(15_000);
+  });
+});
+
+describe('Sœurs jumelles', () => {
+  it('se retrouvent 2 min chaque nuit, et connaissent l’autre', () => {
+    const g = Game.started(8, { werewolf: 2, sister: 2, villager: 4 });
+    g.until('sisters.meet');
+    expect(g.state.deadline! - g.now).toBe(120_000);
+    expect(g.state.step!.actors.sort()).toEqual(g.withRole('sister').sort());
+  });
+
+  it('il en faut exactement deux', () => {
+    const g = Game.lobby(8, { werewolf: 2, sister: 1, villager: 5 });
+    expect(engine.validateConfig(g.state).join()).toMatch(/exactement 2/);
+  });
+});
