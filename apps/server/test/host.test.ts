@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import { GameHost, type Socket } from '../src/host.js';
+import type { Identity, ServerMessage } from '../src/protocol.js';
+import { MemoryStore } from '../src/store.js';
+
+class FakeSocket implements Socket {
+  id: Identity | null = null;
+  inbox: ServerMessage[] = [];
+  open = true;
+  constructor(private server: FakeServer) {}
+  send(d: string) {
+    this.inbox.push(JSON.parse(d));
+  }
+  close() {
+    this.open = false;
+    this.server.disconnect(this);
+  }
+  identity() {
+    return this.id;
+  }
+  setIdentity(i: Identity) {
+    this.id = i;
+  }
+  msg(m: unknown) {
+    this.server.host.onMessage(this, JSON.stringify(m));
+  }
+  lastView<T = any>(): T {
+    return [...this.inbox].reverse().find((m) => m.t === 'view')!.view as T;
+  }
+  lastError() {
+    return [...this.inbox].reverse().find((m) => m.t === 'error') as Extract<ServerMessage, { t: 'error' }> | undefined;
+  }
+  welcome() {
+    return [...this.inbox].reverse().find((m) => m.t === 'welcome') as Extract<ServerMessage, { t: 'welcome' }>;
+  }
+}
+
+class FakeServer {
+  sockets: FakeSocket[] = [];
+  store = new MemoryStore();
+  now = 1_000_000;
+  alarm: number | null = null;
+  n = 0;
+  host: GameHost;
+  constructor() {
+    this.host = this.makeHost();
+  }
+  makeHost() {
+    return new GameHost({
+      now: () => this.now,
+      sockets: () => this.sockets,
+      store: this.store,
+      setAlarm: (at) => (this.alarm = at),
+      randomToken: () => `tok${++this.n}`,
+      randomId: () => `id${++this.n}`,
+      randomSeed: () => 1234,
+    });
+  }
+  connect() {
+    const s = new FakeSocket(this);
+    this.sockets.push(s);
+    return s;
+  }
+  disconnect(s: FakeSocket) {
+    this.sockets = this.sockets.filter((x) => x !== s);
+    this.host.onClose(s);
+  }
+  /** Simule un redémarrage du Durable Object : nouvel hôte, même stockage. */
+  restart() {
+    this.host = this.makeHost();
+  }
+}
+
+const rooms = (n: number) => [
+  { id: 'salon', name: 'Salon', number: 0, isLobby: true },
+  ...Array.from({ length: n }, (_, i) => ({ id: `r${i + 1}`, name: `Chambre ${i + 1}`, number: i + 1, isLobby: false })),
+];
+const PHOTO = 'data:image/jpeg;base64,' + 'A'.repeat(1000);
+
+function setup() {
+  const srv = new FakeServer();
+  const mjToken = srv.host.create('ABCDEF')!;
+  const mj = srv.connect();
+  mj.msg({ t: 'hello', role: 'mj', token: mjToken });
+  return { srv, mj, mjToken };
+}
+
+function joinPlayers(srv: FakeServer, n: number) {
+  const phones: { sock: FakeSocket; token: string; id: string }[] = [];
+  for (let i = 0; i < n; i++) {
+    const sock = srv.connect();
+    sock.msg({ t: 'hello', role: 'player' });
+    sock.msg({ t: 'join', pseudo: `Joueur ${i + 1}`, photo: PHOTO });
+    const w = sock.welcome();
+    phones.push({ sock, token: w.token!, id: w.playerId! });
+  }
+  return phones;
+}
+
+describe('Lobby (M2)', () => {
+  it('8 téléphones rejoignent ; le MJ les voit en direct', () => {
+    const { srv, mj } = setup();
+    const phones = joinPlayers(srv, 8);
+    expect(mj.lastView().state.players).toHaveLength(8);
+    expect(phones.every((p) => p.sock.welcome().role === 'player')).toBe(true);
+    expect(srv.store.photo(phones[0]!.id)).toBe(PHOTO);
+    expect(mj.lastView().state.playersById[phones[0]!.id].photoUrl).toBe(`/api/games/ABCDEF/photos/${phones[0]!.id}`);
+  });
+
+  it('un rechargement de page ne fait perdre personne', () => {
+    const { srv, mj } = setup();
+    const phones = joinPlayers(srv, 8);
+    for (const p of phones) {
+      p.sock.close();
+      const again = srv.connect();
+      again.msg({ t: 'hello', role: 'player', token: p.token });
+      expect(again.welcome().playerId).toBe(p.id);
+      expect(again.lastView().me.id).toBe(p.id);
+    }
+    const st = mj.lastView().state;
+    expect(st.players).toHaveLength(8);
+    expect(st.players.every((id: string) => st.playersById[id].connected)).toBe(true);
+  });
+
+  it('le MJ voit qui est hors ligne', () => {
+    const { srv, mj } = setup();
+    const [p] = joinPlayers(srv, 1);
+    p!.sock.close();
+    expect(mj.lastView().state.playersById[p!.id].connected).toBe(false);
+  });
+
+  it('le MJ règle salles, composition et timers ; lancement seulement si la config est valide', () => {
+    const { srv, mj } = setup();
+    joinPlayers(srv, 8);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(7), roleCounts: { werewolf: 2, villager: 6 } } } });
+    expect(mj.lastView().configErrors.join()).toMatch(/une chambre par joueur/);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    expect(mj.lastError()!.code).toBe('INVALID_CONFIG');
+    const durations = { ...mj.lastView().state.config.durations, launch: 30, vote: 240 };
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(8), durations } } });
+    expect(mj.lastView().configErrors).toEqual([]);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    const st = mj.lastView().state;
+    expect(st.status).toBe('running');
+    expect(st.config.durations.vote).toBe(240);
+    expect(st.deadline - srv.now).toBe(30_000);
+    expect(srv.alarm).toBe(st.deadline);
+  });
+
+  it('un joueur ne peut pas envoyer de commande MJ ; le plan public ne contient aucun rôle', () => {
+    const { srv, mj } = setup();
+    const phones = joinPlayers(srv, 6);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(6), roleCounts: { werewolf: 2, villager: 4 } } } });
+    phones[0]!.sock.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    expect(phones[0]!.sock.lastError()!.code).toBe('FORBIDDEN');
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    const plan = srv.connect();
+    plan.msg({ t: 'hello', role: 'plan' });
+    expect(JSON.stringify(plan.lastView())).not.toMatch(/werewolf|villager/);
+    const tv = srv.connect();
+    tv.msg({ t: 'hello', role: 'spectators' });
+    expect(tv.lastError()!.code).toBe('BAD_TOKEN');
+  });
+
+  it('chaque téléphone ne reçoit que son rôle', () => {
+    const { srv, mj } = setup();
+    const phones = joinPlayers(srv, 6);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(6), roleCounts: { werewolf: 2, villager: 4 } } } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    for (const p of phones) {
+      const v = p.sock.lastView();
+      expect(v.me.role).not.toBeNull();
+      expect(v.players.every((q: any) => q.revealedRole === undefined)).toBe(true);
+      const roleSignals = p.sock.inbox.filter((m) => m.t === 'signal' && m.type === 'role.assigned');
+      expect(roleSignals).toHaveLength(1);
+    }
+  });
+
+  it('quitter ou être retiré au lobby libère le pseudo', () => {
+    const { srv, mj } = setup();
+    const [a, b] = joinPlayers(srv, 2);
+    a!.sock.msg({ t: 'cmd', cmd: { type: 'player.leave' } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.kick', playerId: b!.id } });
+    expect(mj.lastView().state.players).toHaveLength(0);
+    expect(b!.sock.inbox.some((m) => m.t === 'bye')).toBe(true);
+    const again = srv.connect();
+    again.msg({ t: 'hello', role: 'player', token: b!.token });
+    expect(again.welcome().role).toBe('guest');
+  });
+
+  it('refuse une photo trop lourde', () => {
+    const { srv } = setup();
+    const s = srv.connect();
+    s.msg({ t: 'hello', role: 'player' });
+    s.msg({ t: 'join', pseudo: 'Lourd', photo: 'data:image/jpeg;base64,' + 'A'.repeat(100_000) });
+    expect(s.lastError()!.code).toBe('BAD_PHOTO');
+  });
+
+  it('redémarrage du serveur : la partie et les timers reprennent depuis le stockage', () => {
+    const { srv, mj, mjToken } = setup();
+    joinPlayers(srv, 6);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(6), roleCounts: { werewolf: 2, villager: 4 } } } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    const deadline = mj.lastView().state.deadline;
+    srv.restart();
+    srv.now = deadline + 1;
+    srv.host.onAlarm();
+    const mj2 = srv.connect();
+    mj2.msg({ t: 'hello', role: 'mj', token: mjToken });
+    expect(mj2.lastView().state.step.defId).not.toBe('launch');
+    expect(mj2.lastView().state.players).toHaveLength(6);
+  });
+
+  it('une partie abandonnée est effacée après 2 jours', () => {
+    const { srv } = setup();
+    joinPlayers(srv, 1);
+    srv.now += 2 * 24 * 3600 * 1000 + 1;
+    srv.host.onAlarm();
+    expect(srv.host.exists()).toBe(false);
+    expect(srv.store.players.size).toBe(0);
+  });
+});
