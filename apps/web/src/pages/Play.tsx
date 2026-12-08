@@ -316,6 +316,7 @@ function Vote({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
       {vote.secret && !vote.open && (
         <p className="vote-banner"><b>Débat en cours.</b> À la fin du timer, tu auras quelques secondes pour voter. Prépare ton choix !</p>
       )}
+      {vote.allIn && !vote.secret && <p className="vote-banner hot"><b>Tout le monde a voté !</b> Dernières secondes pour changer d’avis.</p>}
       {vote.secret && vote.open && <p className="vote-banner hot"><b>Vote maintenant !</b> Personne ne voit ton choix avant la fin.</p>}
       {!vote.canVote ? (
         <p className="muted">Tu ne peux pas voter aujourd’hui.</p>

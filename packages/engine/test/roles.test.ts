@@ -17,7 +17,7 @@ describe('Cupidon', () => {
     const mover = roomNumber(g, a) < roomNumber(g, b) ? a : b;
     const host = mover === a ? b : a;
     expect(g.state.locations[mover]).toBe(g.state.playersById[host]!.roomId);
-    expect(g.state.deadline! - g.now).toBe(60_000);
+    expect(g.state.deadline! - g.now).toBe(45_000);
     const order: string[] = [];
     while (g.state.phase === 'night') {
       if (g.state.step?.sub === 'act') order.push(g.stepId!);
@@ -250,10 +250,10 @@ describe('Servante dévouée', () => {
 });
 
 describe('Sœurs jumelles', () => {
-  it('se retrouvent 2 min chaque nuit, et connaissent l’autre', () => {
+  it('se retrouvent 1 min 30 chaque nuit, et connaissent l’autre', () => {
     const g = Game.started(8, { werewolf: 2, sister: 2, villager: 4 });
     g.until('sisters.meet');
-    expect(g.state.deadline! - g.now).toBe(120_000);
+    expect(g.state.deadline! - g.now).toBe(90_000);
     expect(g.state.step!.actors.sort()).toEqual(g.withRole('sister').sort());
   });
 

@@ -150,6 +150,9 @@ export function journalLines(events: GameEvent[], s: GameState): JournalLine[] {
             ? `${name(p.spared)} est épargné(e)`
             : 'Personne n’est éliminé';
         break;
+      case 'vote.allIn':
+        text = 'Tout le monde a voté : plus que 15 s pour changer d’avis';
+        break;
       case 'vote.restricted':
         text = `Votants autorisés demain : ${names(p.voters)}`;
         break;

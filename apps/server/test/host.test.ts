@@ -247,6 +247,9 @@ describe('Lobby (M2)', () => {
     expect(st().step.defId).toBe('witch.potions');
     mj.msg({ t: 'cmd', cmd: { type: 'mj.action', actionType: 'done' } });
     advance(); // retour de la Sorcière
+    expect(st().step.defId).toBe('seer.return');
+    expect(phones.find((p) => roleOf(p.id) === 'villager')!.sock.lastView().step.label).toBe('Le jour va bientôt se lever');
+    advance(); // la Voyante regagne sa pièce
     expect(st().phase).toBe('dawn');
 
     for (const p of phones) {
@@ -254,7 +257,7 @@ describe('Lobby (M2)', () => {
       const signals = p.sock.inbox.filter((m) => m.t === 'signal') as any[];
       const wakes = signals.filter((m) => m.type === 'wake').map((m) => m.payload.label);
       const expected: Record<string, string[]> = {
-        seer: ['La Voyante choisit une pièce'],
+        seer: ['La Voyante choisit une pièce', 'La Voyante regagne sa pièce'],
         werewolf: ['Les loups choisissent leur victime'],
         witch: ['La Sorcière peut utiliser ses potions'],
         villager: [],

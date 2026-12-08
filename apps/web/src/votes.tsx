@@ -80,9 +80,11 @@ export function VoteBoard({ players, vote, record }: { players: PublicPlayer[]; 
       ? vote!.open
         ? 'Vote secret : votez maintenant !'
         : 'Débat en cours'
-      : vote!.round === 2
-        ? 'Second tour'
-        : 'Qui est le loup\u00a0?';
+      : vote!.allIn
+        ? 'Tout le monde a voté\u00a0!'
+        : vote!.round === 2
+          ? 'Second tour'
+          : 'Qui est le loup\u00a0?';
   const counts = new Map(players.map((p) => [p.id, hidden ? 0 : votersOf(p.id).length]));
   const top = Math.max(0, ...counts.values());
   const { cols, rows } = gridShape(players.length);

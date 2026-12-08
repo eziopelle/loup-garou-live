@@ -16,7 +16,11 @@ export interface LiveVote {
   /** Vote secret : faux pendant le débat, vrai pendant la courte fenêtre de vote. Toujours vrai sinon. */
   open: boolean;
   votedCount: number;
+  /** Tous les votants vivants ont voté : le timer a fondu à quelques secondes. */
+  allIn: boolean;
 }
+/** Tous les votants vivants ont voté. */
+const allVoted = (s: GameState) => !!s.vote && s.vote.voters.every((id) => !s.playersById[id]?.alive || s.vote!.ballots[id] !== undefined);
 /** Le vote se fait-il maintenant ? (vote secret : seulement pendant la fenêtre qui suit le débat) */
 const voteOpen = (s: GameState) => !!s.step && s.step.defId === 'vote' && s.step.sub === (s.step.returnDuration > 0 ? 'return' : 'act');
 export const liveVote = (s: GameState): LiveVote | null => {
@@ -30,6 +34,7 @@ export const liveVote = (s: GameState): LiveVote | null => {
     secret,
     open: voteOpen(s),
     votedCount: Object.keys(s.vote.ballots).length,
+    allIn: allVoted(s),
   };
 };
 
@@ -179,7 +184,7 @@ export interface PlayerView {
     targetCount: number | 'any';
     targets: Record<string, TargetOption[]>;
   } | null;
-  vote: { round: 1 | 2; candidates: PlayerId[]; canVote: boolean; myBallot: PlayerId | null | undefined; secret: boolean; open: boolean } | null;
+  vote: { round: 1 | 2; candidates: PlayerId[]; canVote: boolean; myBallot: PlayerId | null | undefined; secret: boolean; open: boolean; allIn: boolean } | null;
   voteHistory: VoteRecord[];
   players: PublicPlayer[];
   rooms: Room[];
@@ -258,7 +263,7 @@ export function playerView(engine: Engine, s: GameState, id: PlayerId): PlayerVi
     },
     myStep,
     vote: v
-      ? { round: v.round, candidates: [...v.candidates], canVote: v.voters.includes(id) && p.alive, myBallot: v.ballots[id], secret: Boolean(s.config.secretVote), open: voteOpen(s) }
+      ? { round: v.round, candidates: [...v.candidates], canVote: v.voters.includes(id) && p.alive, myBallot: v.ballots[id], secret: Boolean(s.config.secretVote), open: voteOpen(s), allIn: allVoted(s) }
       : null,
     voteHistory: voteHistory(s),
     players: publicPlayers(s),

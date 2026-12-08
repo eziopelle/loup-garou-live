@@ -1,5 +1,5 @@
 import type { EngineCtx, RoleDefinition, StepDefinition } from './definitions.js';
-import { DEFAULT_DURATIONS } from './durations.js';
+import { ALL_VOTED_SECONDS, DEFAULT_DURATIONS } from './durations.js';
 import { alivePlayers, allPlayers, bedrooms, player, roomOf } from './helpers.js';
 
 const roomName = (s: GameState, id: PlayerId) => roomOf(s, player(s, id).roomId ?? '')?.name ?? 'ta chambre';
@@ -861,6 +861,14 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
           fail('INVALID_TARGET', 'Ce joueur ne fait pas partie des candidats');
         v.ballots[voter.id] = cmd.targetId; // le dernier vote remplace le précédent
         emit(s, at, out, 'vote.cast', { voterId: voter.id, targetId: cmd.targetId }, { to: 'mj' });
+        // Tout le monde a voté : le timer fond à 15 s (à main levée) ou se termine (vote secret).
+        const allIn = v.voters.every((id) => !player(s, id).alive || v.ballots[id] !== undefined);
+        const cap = at + (st.sub === 'return' ? 0 : ALL_VOTED_SECONDS * 1000);
+        if (allIn && s.deadline > cap) {
+          s.deadline = cap;
+          emit(s, at, out, 'vote.allIn', { key: st.key }, { to: 'all' });
+          emit(s, at, out, 'timer', { key: st.key, deadline: s.deadline, paused: false }, { to: 'all' });
+        }
         return;
       }
       case 'mj.tieBreak': {
