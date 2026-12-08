@@ -12,6 +12,8 @@
   "durable_objects": {
     "bindings": [{ "name": "GAME", "class_name": "GameRoom" }]
   },
+  // Journaux consultables dans le tableau de bord Cloudflare (gratuit), utiles pendant une vraie partie.
+  "observability": { "enabled": true },
   // Offre gratuite : Durable Objects avec stockage SQLite.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }]
 }

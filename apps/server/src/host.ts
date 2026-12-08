@@ -91,6 +91,7 @@ export class GameHost {
       return this.send(sock, { t: 'error', code: 'BAD_MESSAGE', message: 'Message illisible' });
     }
     if (!this.exists()) return this.send(sock, { t: 'error', code: 'NO_GAME', message: 'Partie introuvable' });
+    this.catchUp();
     switch (msg.t) {
       case 'hello':
         return this.hello(sock, msg);
@@ -209,6 +210,16 @@ export class GameHost {
       return;
     }
     this.commit(engine.tick(this.state(), now));
+  }
+
+  /**
+   * Filet de sécurité : si un timer est échu (alarme perdue ou retardée après un redémarrage),
+   * la partie avance dès qu'un écran se manifeste, sans attendre l'alarme.
+   */
+  private catchUp() {
+    const s = this.state();
+    if (s.status === 'running' && s.deadline !== null && s.pausedRemaining === null && this.env.now() >= s.deadline)
+      this.commit(engine.tick(s, this.env.now()));
   }
 
   // --- Application et diffusion -------------------------------------------

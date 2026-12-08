@@ -1,0 +1,104 @@
+# Mettre Loup-Garou Live en ligne
+
+Tout tourne sur **Cloudflare, offre gratuite** : pas de carte bancaire, pas de facturation possible. Si un quota est dépassé, Cloudflare refuse les requêtes jusqu'au lendemain, mais ne facture rien.
+
+Compter 15 minutes la première fois. Ensuite, une mise à jour se fait avec une seule commande.
+
+## 1. Une seule fois : préparer ton ordinateur
+
+1. Installe **Node.js 22** (ou plus récent) depuis https://nodejs.org (version « LTS »).
+2. Dans un terminal, active pnpm (il est fourni avec Node.js) :
+
+   ```bash
+   corepack enable
+   ```
+
+3. Récupère le projet et installe ses dépendances :
+
+   ```bash
+   git clone https://github.com/eziopelle/loup-garou-live.git
+   ```
+
+   ```bash
+   cd loup-garou-live
+   ```
+
+   ```bash
+   pnpm install
+   ```
+
+4. Crée un compte Cloudflare gratuit sur https://dash.cloudflare.com/sign-up (adresse e-mail et mot de passe, sans carte).
+
+## 2. Mettre en ligne
+
+```bash
+pnpm run deploy
+```
+
+> Attention : tape bien `pnpm run deploy`. Sans `run`, `pnpm deploy` lance une autre commande de pnpm.
+
+La première fois :
+- ton navigateur s'ouvre pour te connecter à Cloudflare : clique sur **Allow** ;
+- Cloudflare peut te demander de choisir un **sous-domaine `workers.dev`** (par exemple `victor`). Il sert pour toutes tes applications Cloudflare et ne pourra plus être changé facilement.
+
+À la fin, la commande affiche l'adresse de l'app, par exemple :
+
+```
+https://loup-garou-live.victor.workers.dev
+```
+
+C'est cette adresse que tu ouvriras sur l'ordinateur du MJ. Les joueurs n'ont pas besoin de la retenir : ils scannent le QR code.
+
+## 3. Vérifier que tout marche (5 minutes)
+
+1. Sur l'ordinateur, ouvre l'adresse et clique sur **Créer une partie**.
+2. Clique sur **Ouvrir le plan (TV)** : le QR code s'affiche en grand.
+3. Scanne-le avec ton téléphone, entre un pseudo et prends le selfie. Ton joueur apparaît sur l'écran du MJ et sur le plan.
+
+## 4. Mettre à jour plus tard
+
+Quand une nouvelle version est fusionnée sur GitHub :
+
+```bash
+git pull
+```
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm run deploy
+```
+
+Une mise à jour **pendant une partie** ne la casse pas : le serveur redémarre, la partie est relue depuis sa base, et les téléphones se reconnectent tout seuls en quelques secondes.
+
+## 5. En cas de souci pendant une partie
+
+- **Voir ce qui se passe sur le serveur** : tableau de bord Cloudflare → *Workers & Pages* → `loup-garou-live` → *Logs*. Ou, dans un terminal :
+
+  ```bash
+  pnpm --filter @lg/server exec wrangler tail
+  ```
+
+- **Un téléphone affiche un point rouge** (hors ligne) : il se reconnecte tout seul dès que le wifi revient. Sinon, recharger la page suffit : le joueur garde sa place.
+- **L'ordinateur du MJ plante** : rouvre la même adresse dans le **même navigateur**. Sur l'accueil, le bouton « MJ de la partie XXXXXX » te ramène dans la partie. Le jeton du MJ est gardé dans ce navigateur : un autre navigateur ou un autre ordinateur ne peut pas reprendre la partie.
+
+## 6. Avant la vraie soirée (critère de fin de M6)
+
+- [ ] Au moins un **iPhone** et un **Android** parmi les joueurs.
+- [ ] Le wifi atteint toutes les chambres. Sinon, les téléphones passent en 4G, ce qui marche aussi.
+- [ ] Téléphones en silencieux, luminosité basse : l'app prévient par vibration.
+- [ ] Sur iPhone, rester dans **Safari** pendant toute la partie, sans ajouter l'app à l'écran d'accueil en cours de route. Sur iPhone, l'app de l'écran d'accueil ne partage pas sa mémoire avec Safari, et le joueur perdrait sa place.
+- [ ] La TV affiche le plan en plein écran (bouton « Plein écran »).
+- [ ] **Test de redémarrage** : pendant une nuit, relance `pnpm run deploy` depuis l'ordinateur. Le déploiement redémarre le serveur. La partie doit continuer sans perte : même étape, même temps restant, téléphones reconnectés.
+
+## Quotas gratuits (largement suffisants)
+
+| Ressource | Quota par jour | Une partie de 15 joueurs (ordre de grandeur) |
+|---|---|---|
+| Requêtes | 100 000 (messages WebSocket entrants comptés 20 pour 1) | quelques milliers |
+| Durée d'exécution des Durable Objects | 13 000 Go-s | très en dessous |
+| Stockage SQLite | 5 Go au total | moins de 2 Mo (photos comprises) |
+
+Les données d'une partie (photos comprises) sont effacées automatiquement 2 jours après la dernière activité.

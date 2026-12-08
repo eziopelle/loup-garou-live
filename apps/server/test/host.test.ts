@@ -386,3 +386,21 @@ describe('Plan et pouvoirs du MJ (M5)', () => {
     expect(victim.sock.lastError()!.code).toBe('FORBIDDEN');
   });
 });
+
+describe('Mise en production (M6)', () => {
+  it('après un redémarrage, la partie avance dès qu’un écran se reconnecte, même sans alarme', () => {
+    const { srv, mj, mjToken } = setup();
+    joinPlayers(srv, 6);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(6), roleCounts: { werewolf: 2, seer: 1, witch: 1, villager: 2 } } } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    const deadline = mj.lastView().state.deadline;
+    srv.restart();
+    srv.now = deadline + 5_000; // l'alarme n'a pas sonné
+    const mj2 = srv.connect();
+    mj2.msg({ t: 'hello', role: 'mj', token: mjToken });
+    const st = mj2.lastView().state;
+    expect(st.step.defId).toBe('seer.visit');
+    // La nouvelle étape démarre à l'heure prévue (deadline absolue), pas à l'heure de reconnexion.
+    expect(st.deadline).toBe(deadline + st.config.durations.seer * 1000);
+  });
+});

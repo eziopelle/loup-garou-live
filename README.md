@@ -21,7 +21,9 @@ pnpm typecheck
 pnpm dev:server  # serveur Cloudflare local (wrangler) sur http://localhost:8787, PWA comprise
 pnpm dev:web     # en parallèle : PWA en rechargement à chaud sur http://localhost:5173
 E2E_URL=http://127.0.0.1:8787 pnpm --filter @lg/server test   # essai de bout en bout contre le serveur local
-pnpm deploy      # déploiement sur Cloudflare (offre gratuite) ; demande `wrangler login` la première fois
+pnpm run deploy:check  # vérifie que le déploiement passerait, sans rien envoyer
+pnpm run deploy        # déploiement sur Cloudflare (offre gratuite), voir DEPLOIEMENT.md
+                       # (« pnpm deploy » sans « run » lance une autre commande de pnpm)
 ```
 
 ## Écrans
