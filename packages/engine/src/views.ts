@@ -66,11 +66,16 @@ function publicPlayers(s: GameState): PublicPlayer[] {
 const publicStep = (s: GameState): PublicStep | null =>
   s.step ? { key: s.step.key, label: s.step.publicLabel, phase: s.step.phase, sub: s.step.sub } : null;
 
-const announcements = (s: GameState, limit = 30): Announcement[] =>
-  s.log
+const announcements = (s: GameState, limit = 30): Announcement[] => {
+  // Une mort annulée par le MJ (« Ressusciter ») n'est plus annoncée, et son rôle n'est plus montré.
+  const revivedAt = new Map<string, number>();
+  for (const e of s.log) if (e.type === 'revive') revivedAt.set(e.payload.playerId as string, e.seq);
+  return s.log
     .filter((e) => e.visibility.to === 'all' && PUBLIC_ANNOUNCEMENTS.has(e.type))
+    .filter((e) => !(e.type === 'death' && (revivedAt.get(e.payload.playerId as string) ?? -1) > e.seq))
     .slice(-limit)
     .map(({ seq, type, payload, at }) => ({ seq, type, payload, at }));
+};
 
 const timer = (s: GameState) => ({ deadline: s.deadline, paused: s.pausedRemaining !== null, remaining: s.pausedRemaining });
 

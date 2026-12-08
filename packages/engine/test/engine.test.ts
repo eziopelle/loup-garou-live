@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame } from '../src/index.js';
+import { createGame, planView, playerView } from '../src/index.js';
 import { Game, engine, rooms } from './helpers.js';
 
 const BASIC = { werewolf: 2, seer: 1, witch: 1, villager: 2 };
@@ -308,6 +308,24 @@ describe('Pouvoirs du MJ', () => {
     expect(r.events.find((e) => e.type === 'revive')!.visibility).toEqual({ to: 'all' });
     g.ok({ type: 'player.vote', playerId: v, targetId: null });
     expect(g.err({ type: 'mj.override', op: 'revive', playerId: v })).toBe('INVALID_TARGET');
+  });
+
+  it('après « Ressusciter », le rôle redevient secret et la mort n’est plus annoncée', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    const v = g.withRole('villager')[0]!;
+    g.ok({ type: 'mj.override', op: 'kill', playerId: v });
+    expect(planView(g.state).players.find((p) => p.id === v)!.revealedRole).toBe('villager');
+    g.ok({ type: 'mj.override', op: 'revive', playerId: v });
+    const plan = planView(g.state);
+    expect(plan.players.find((p) => p.id === v)!.revealedRole).toBeUndefined();
+    expect(plan.announcements.some((a) => a.type === 'death' && a.payload.playerId === v)).toBe(false);
+    expect(JSON.stringify(plan)).not.toContain('"villager"');
+    const other = g.others(v)[0]!;
+    expect(JSON.stringify(playerView(engine, g.state, other).players)).not.toContain('"villager"');
+    // S'il meurt à nouveau, sa mort est annoncée normalement.
+    g.ok({ type: 'mj.override', op: 'kill', playerId: v });
+    expect(planView(g.state).announcements.filter((a) => a.type === 'death' && a.payload.playerId === v)).toHaveLength(1);
   });
 
   it('un acteur tué en pleine étape est retiré ; sans acteur l’étape se termine', () => {

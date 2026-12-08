@@ -174,7 +174,7 @@ function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => vo
   const running = s.status === 'running';
   const override = (op: 'kill' | 'revive', id: string) => {
     const pseudo = s.playersById[id]!.pseudo;
-    const question = op === 'kill' ? `Tuer ${pseudo} ? Sa mort et son rôle seront annoncés à tous.` : `Ressusciter ${pseudo} ?`;
+    const question = op === 'kill' ? `Tuer ${pseudo} ? Sa mort et son rôle seront annoncés à tous.` : `Ressusciter ${pseudo} ? À utiliser pour corriger une erreur : l’annonce de sa mort disparaît et son rôle redevient secret.`;
     if (confirm(question)) cmd({ type: 'mj.override', op, playerId: id });
   };
   return (

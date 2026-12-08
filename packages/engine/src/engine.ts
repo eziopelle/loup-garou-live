@@ -889,6 +889,9 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
         } else {
           if (p.alive) fail('INVALID_TARGET', 'Ce joueur est déjà vivant');
           p.alive = true;
+          // Correction d'une erreur du MJ : le rôle redevient secret sur la TV et les téléphones.
+          p.revealed = false;
+          p.revealedRole = null;
           emit(s, at, out, 'revive', { playerId: p.id }, { to: 'all' });
         }
         return;
