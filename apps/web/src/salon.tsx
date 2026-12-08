@@ -1,6 +1,7 @@
 import type { Face, SalonInfo } from '@lg/engine';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Cine, useBeats } from './cinema';
+import { play } from './sound';
 
 const FaceImg = ({ f, cls = '' }: { f: Face; cls?: string }) =>
   f.photoUrl ? <img className={cls} src={f.photoUrl} alt="" /> : <span className={`${cls} face-ph`} />;
@@ -29,6 +30,10 @@ function GenericStage({ salon }: { salon: SalonInfo }) {
 
 function WolvesStage({ salon }: { salon: SalonInfo }) {
   const beat = useBeats([0, 3200], salon.cue?.seq ?? 'none');
+  useEffect(() => {
+    if (!salon.cue) return;
+    play(beat === 0 ? 'whoosh' : 'wolf');
+  }, [beat, salon.cue?.seq]);
   const victimId = salon.actions.find((a) => a.type === 'kill')?.targetId;
   const candidates = salon.targets.kill ?? [];
   const chosen = victimId ? candidates.find((c) => c.id === victimId) : undefined;
@@ -69,6 +74,10 @@ function WolvesStage({ salon }: { salon: SalonInfo }) {
 
 function WitchStage({ salon }: { salon: SalonInfo }) {
   const beat = useBeats([0, 3000, 5800, 11200], salon.cue?.seq ?? 'none');
+  useEffect(() => {
+    if (!salon.cue) return;
+    play(beat === 0 ? 'whoosh' : beat === 1 ? 'drum' : beat === 2 ? 'potion' : 'gong');
+  }, [beat, salon.cue?.seq]);
   const witch = salon.actors[0];
   const st = (witch && salon.actorStates[witch.id]) || {};
   const saved = salon.actions.find((a) => a.type === 'save');

@@ -146,6 +146,14 @@ export interface VoteState {
   ballots: Record<PlayerId, PlayerId | null>;
 }
 
+/** Un vote terminé : qui a voté contre qui (public, c'est un vote à main levée). */
+export interface VoteRecord {
+  day: number;
+  round: 1 | 2;
+  ballots: Record<PlayerId, PlayerId | null>;
+  counts: Record<PlayerId, number>;
+}
+
 export type Visibility =
   | { to: 'all' }
   | { to: 'mj' }
@@ -180,6 +188,8 @@ export interface GameState {
   pendingDeaths: PendingDeath[];
   deaths: Death[];
   vote: VoteState | null;
+  /** Historique des votes terminés (le plus ancien d'abord). */
+  voteLog: VoteRecord[];
   /** Électeurs autorisés pour le vote d'un jour donné (Bouc émissaire). */
   voteRestriction: { day: number; voters: PlayerId[] } | null;
   /** Où se trouve chaque joueur hors de sa chambre (déplacement de la Voyante). MJ et spectateurs seulement. */

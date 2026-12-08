@@ -8,6 +8,9 @@ import { DayAnnouncements, GameOver } from '../components';
 import { HouseMap } from '../housemap';
 import { PHASE_LABELS } from '../labels';
 import { fmt, useCountdown, useGame } from '../net';
+import { SoundToggle } from '../sound';
+import { Sunrise, useSunrise } from '../sunrise';
+import { VoteBoard } from '../votes';
 import { useWakeLock } from '../wakelock';
 
 /** Plan public, affiché sur la TV. Aucun secret : la vue serveur ne contient ni rôle de vivant ni déplacement de la Voyante. */
@@ -38,6 +41,7 @@ export function TvFrame({ v, connected, children, overlay }: { v: Pick<PlanView,
       )}
       <div className="tv-corner">
         <span className="muted small"><span className={`dot ${connected ? '' : 'off'}`} />{connected ? 'en direct' : 'reconnexion…'}</span>
+        <SoundToggle />
         {!full && document.fullscreenEnabled && (
           <button className="secondary small" onClick={() => void document.documentElement.requestFullscreen()}>⛶ Plein écran</button>
         )}
@@ -50,6 +54,8 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
   const left = useCountdown(v.timer.deadline, v.timer.paused, v.timer.remaining);
   const running = v.status === 'running';
   const dark = ['launch', 'night', 'return'].includes(v.phase) && running;
+  const sun = useSunrise(v.phase, v.status);
+  const liveVote = running && v.phase === 'vote' && v.step?.key.endsWith(':vote') ? v.vote : null;
   const dawnStage = running && v.phase === 'dawn' && (v.dawnHeld || v.cue?.kind === 'dawn.reveal');
   const { deaths, growl } = deathsOfDawn(v.announcements, v.players);
   const title = `${PHASE_LABELS[v.phase] ?? v.phase}${v.phase === 'night' || v.phase === 'launch' ? (v.nightNumber ? ` ${v.nightNumber}` : '') : v.dayNumber ? ` · jour ${v.dayNumber}` : ''}`;
@@ -71,10 +77,11 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
 
         {v.status === 'lobby' && <LobbyBoard code={code} players={v.players} />}
         {v.status === 'over' && <GameOver winner={v.winner} players={v.players} />}
-        {['tie', 'vote', 'reveal', 'reaction'].includes(v.phase) && running && <DayAnnouncements announcements={v.announcements} players={v.players} />}
+        {liveVote && <VoteBoard players={v.players} vote={liveVote} />}
+        {['tie', 'vote', 'reveal', 'reaction'].includes(v.phase) && running && !liveVote && <DayAnnouncements announcements={v.announcements} players={v.players} />}
         {v.phase === 'dawn' && running && !dawnStage && <DayAnnouncements announcements={v.announcements} players={v.players} />}
 
-        {v.status !== 'lobby' && (
+        {v.status !== 'lobby' && !liveVote && (
           <>
             <div className="tv-stats"><span>🙂 <b>{alive}</b> vivant{alive > 1 ? 's' : ''}</span><span>💀 <b>{v.players.length - alive}</b> mort{v.players.length - alive > 1 ? 's' : ''}</span></div>
             <HouseMap rooms={v.rooms} mode="tv" players={v.players.map((p) => ({ id: p.id, pseudo: p.pseudo, photoUrl: p.photoUrl, alive: p.alive, roomId: p.roomId }))} />
@@ -82,6 +89,7 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
         )}
         <Signature />
       </main>
+      {sun && <Sunrise />}
       {dawnStage && (v.dawnHeld ? <DawnWaiting /> : <DeathReveal key={v.cue!.seq} seq={v.cue!.seq} deaths={deaths} growl={growl} />)}
     </TvFrame>
   );

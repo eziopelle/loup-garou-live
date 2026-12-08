@@ -9,6 +9,9 @@ import { InstallHint } from '../install';
 import { PHASE_LABELS, actionLabel, roleName } from '../labels';
 import { fmt, useCountdown, useGame } from '../net';
 import { FlipCard, roleEmoji } from '../roles';
+import { play } from '../sound';
+import { Sunrise, useSunrise } from '../sunrise';
+import { Sheet, VoteHistory } from '../votes';
 import { useWakeLock } from '../wakelock';
 
 type View = PlayerView & { spectators?: SpectatorView };
@@ -19,6 +22,8 @@ export function Play() {
   const v = game.view;
   const left = useCountdown(v?.timer?.deadline ?? null, v?.timer?.paused, v?.timer?.remaining ?? null);
   useWakeLock(v?.status === 'running');
+  const sun = useSunrise(v?.phase, v?.status);
+  const [sheet, setSheet] = useState<'map' | 'votes' | null>(null);
 
   if (game.welcome?.role === 'guest' || game.error?.code === 'BYE')
     return (
@@ -30,7 +35,8 @@ export function Play() {
   if (!v || v.kind !== 'player') return <main><p className="muted">Connexion…</p></main>;
 
   return (
-    <main>
+    <main className="phone">
+      {sun && <Sunrise />}
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
         <span className="row" style={{ gap: 8 }}>
           <Logo size={30} />
@@ -38,6 +44,7 @@ export function Play() {
         </span>
         <span className="badge">{PHASE_LABELS[v.phase] ?? v.phase}{v.timer.paused ? ' · ⏸ pause' : ''}</span>
       </div>
+      {v.status === 'running' && v.me.alive && <RoomStrip v={v} />}
       {v.status === 'lobby' ? (
         <Lobby v={v} leave={() => game.cmd({ type: 'player.leave' })} />
       ) : (
@@ -65,6 +72,23 @@ export function Play() {
         </>
       )}
       <Signature />
+      {v.status === 'running' && (
+        <nav className="dock">
+          <button className="secondary" onClick={() => setSheet('map')}>🗺️ La carte</button>
+          {v.voteHistory.length > 0 && <button className="secondary" onClick={() => setSheet('votes')}>🗳️ Historique des votes</button>}
+        </nav>
+      )}
+      {sheet === 'map' && (
+        <Sheet title="🗺️ La maison" onClose={() => setSheet(null)}>
+          <PlayerMap v={v} title="" />
+          <p className="muted small" style={{ textAlign: 'center' }}>🏗️ Le vrai plan de la maison arrive bientôt.</p>
+        </Sheet>
+      )}
+      {sheet === 'votes' && (
+        <Sheet title="🗳️ Historique des votes" onClose={() => setSheet(null)}>
+          <VoteHistory log={v.voteHistory} players={v.players} />
+        </Sheet>
+      )}
     </main>
   );
 }
@@ -98,7 +122,33 @@ function Neutral({ v }: { v: View }) {
       <span style={{ fontSize: '2.4rem' }}>{night ? '🌙' : '☀️'}</span>
       <p style={{ fontSize: '1.15rem', fontWeight: 700, margin: '4px 0' }}>{night ? 'Reste dans ta pièce, en silence 🤫' : 'Rendez-vous au salon 🛋️'}</p>
       {v.step && <p className="muted" style={{ margin: '0 0 10px' }}>{v.step.label}</p>}
-      <PlayerMap v={v} title="🗺️ La maison" />
+    </div>
+  );
+}
+
+/** Bandeau permanent : la pièce où l'on est affecté, bien visible. */
+function RoomStrip({ v }: { v: View }) {
+  const room = v.rooms.find((r) => r.id === v.me.roomId);
+  if (!room) return null;
+  return (
+    <div className="roomstrip">
+      <span className="rs-pin">📍</span>
+      <span className="rs-label">Ta pièce</span>
+      <span className="rs-num">{room.number}</span>
+      <span className="rs-name">{room.name}</span>
+    </div>
+  );
+}
+
+/** Grande carte « ta pièce » pour l'étape où l'on rejoint sa chambre. */
+function RoomHero({ v }: { v: View }) {
+  const room = v.rooms.find((r) => r.id === v.me.roomId);
+  if (!room) return null;
+  return (
+    <div className="roomhero">
+      <span className="rh-label">📍 Rejoins ta pièce</span>
+      <span className="rh-num">{room.number}</span>
+      <span className="rh-name">{room.name}</span>
     </div>
   );
 }
@@ -168,7 +218,10 @@ function MyStep({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
       {st.sub === 'return' && <p style={{ fontSize: '1.1rem' }}>Regagne ta pièce sans bruit.</p>}
       {st.goToLobby && st.sub === 'act' && <p className="badge">🛋️ Salon</p>}
       {(stepId === 'launch' || stepId === 'return' || st.sub === 'return') && (
-        <PlayerMap v={v} title={`📍 Ta pièce : ${v.rooms.find((r) => r.id === v.me.roomId)?.name ?? ''}`} />
+        <>
+          <RoomHero v={v} />
+          <PlayerMap v={v} title="🗺️ La maison" />
+        </>
       )}
       {st.input === 'player' && st.sub === 'act' && (
         types.length === 0 ? (
@@ -217,7 +270,7 @@ function Vote({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
         <>
           <p>
             Ton vote : <strong>{vote.myBallot === undefined ? 'aucun' : vote.myBallot === null ? 'je ne vote contre personne' : name(vote.myBallot)}</strong>
-            <span className="muted"> (tu peux changer jusqu’à la fin du timer)</span>
+            <span className="muted"> · ✏️ tu peux le modifier jusqu’à la fin du timer</span>
           </p>
           <div className="grid">
             {v.players.map((p) => {
@@ -315,7 +368,7 @@ function RolePanel({ v }: { v: View }) {
         description={role.description}
         shown={shown}
         extra={extra}
-        onPress={{ down: () => setShown(true), up: () => setShown(false) }}
+        onPress={{ down: () => { setShown(true); play('whoosh'); }, up: () => setShown(false) }}
       />
       <div className="holdhint">👆 <b>Maintiens ton doigt</b> sur la carte pour découvrir ton rôle</div>
     </div>

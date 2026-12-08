@@ -11,6 +11,7 @@ import type {
   AgendaItem,
   Command,
   DeathCause,
+  DurationKey,
   EngineError,
   ErrorCode,
   GameConfig,
@@ -142,6 +143,7 @@ export function createGame(opts: { id: string; code: string; config?: Partial<Ga
     pendingDeaths: [],
     deaths: [],
     vote: null,
+    voteLog: [],
     voteRestriction: null,
     locations: {},
     flags: { villagePowersLost: false, dawnHold: false },
@@ -168,6 +170,8 @@ export interface Engine {
   targetsFor(state: GameState, actor: PlayerId | 'mj', type: string): string[];
   availableActionTypes(state: GameState, actor: PlayerId | 'mj'): string[];
   stepDef(state: GameState): StepDefinition | null;
+  /** Réglage de durée de la sous-étape en cours. */
+  durationKey(state: GameState): DurationKey | null;
 }
 
 export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
@@ -341,6 +345,16 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
 
   // --- Étapes --------------------------------------------------------------
 
+  /** Réglage de durée qui pilote la sous-étape en cours (le MJ s'en sert pour mémoriser ses retouches). */
+  function durationKeyOf(s: GameState): DurationKey | null {
+    const st = s.step;
+    if (!st) return null;
+    const def = stepEntry(st.defId).def;
+    if (st.sub === 'return') return def.ret ?? null;
+    if (typeof def.act === 'string') return def.act;
+    return st.defId === 'vote' ? (st.data.round === 2 ? 'revote' : 'vote') : null;
+  }
+
   function durationOf(s: GameState, def: StepDefinition, data: Data) {
     const act = typeof def.act === 'function' ? def.act(s, data) : s.config.durations[def.act];
     const ret = def.ret ? s.config.durations[def.ret] : 0;
@@ -483,7 +497,9 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
       if (!player(s, target).alive) continue;
       counts.set(target, (counts.get(target) ?? 0) + 1);
     }
-    ctx.emit('vote.tally', { day: v.day, round: v.round, ballots: v.ballots, counts: Object.fromEntries(counts) }, { to: 'all' });
+    const tally = Object.fromEntries(counts);
+    (s.voteLog ??= []).push({ day: v.day, round: v.round, ballots: { ...v.ballots }, counts: tally });
+    ctx.emit('vote.tally', { day: v.day, round: v.round, ballots: v.ballots, counts: tally }, { to: 'all' });
     if (counts.size === 0) {
       ctx.emit('vote.result', { eliminated: null }, { to: 'all' });
       return;
@@ -967,5 +983,6 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
     targetsFor,
     availableActionTypes,
     stepDef: (s) => (s.step ? stepEntry(s.step.defId).def : null),
+    durationKey: (s) => durationKeyOf(s),
   };
 }

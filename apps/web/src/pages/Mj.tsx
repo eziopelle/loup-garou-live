@@ -7,6 +7,7 @@ import { fmt, tokens, useCountdown, useGame } from '../net';
 import { winnerText } from '../components';
 import { BrandBar } from '../brand';
 import { roleEmoji } from '../roles';
+import { pendingDefaults, saveDuration } from '../durations';
 import { clock, journalLines, journalText } from '../journal';
 
 export function Mj() {
@@ -48,6 +49,14 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
   }, [joinUrl]);
 
   const config = (patch: object) => cmd({ type: 'mj.config', config: patch });
+  // Nouvelle partie : on reprend les durées que le MJ a retouchées lors des parties précédentes.
+  const applied = useRef(false);
+  useEffect(() => {
+    if (applied.current) return;
+    applied.current = true;
+    const d = pendingDefaults(s.config.durations);
+    if (Object.keys(d).length) config({ durations: d });
+  }, []);
   const rooms = s.config.rooms;
   const setRooms = (r: Room[]) => config({ rooms: r });
   const counts = s.config.roleCounts;
@@ -138,6 +147,7 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
       </div>
 
       <h2>Timers (secondes)</h2>
+      <p className="muted small">Chaque timer que tu modifies devient le réglage par défaut de tes prochaines parties.</p>
       <div className="card">
         <table>
           <tbody>
@@ -146,10 +156,16 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
                 <td>{DURATION_LABELS[k]}</td>
                 <td>
                   <input
+                    key={`${k}:${s.config.durations[k]}`}
                     type="number"
                     min={0}
                     defaultValue={s.config.durations[k]}
-                    onBlur={(e) => config({ durations: { ...s.config.durations, [k]: Math.max(0, Number(e.target.value) || 0) } })}
+                    onBlur={(e) => {
+                      const val = Math.max(0, Number(e.target.value) || 0);
+                      if (val === s.config.durations[k]) return;
+                      saveDuration(k, val);
+                      config({ durations: { ...s.config.durations, [k]: val } });
+                    }}
                   />
                 </td>
                 <td className="muted">{fmt(s.config.durations[k] * 1000)}</td>
@@ -173,6 +189,16 @@ function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => vo
   const left = useCountdown(s.deadline, paused, s.pausedRemaining);
   const roomName = (id: string | null) => s.config.rooms.find((r) => r.id === id)?.name ?? '—';
   const running = s.status === 'running';
+  // Temps ajouté à l'étape en cours : il s'ajoute aussi à la durée par défaut de cette étape pour les prochaines parties.
+  const added = useRef<{ key: string; secs: number }>({ key: '', secs: 0 });
+  const addTime = (sec: number) => {
+    cmd({ type: 'mj.control', op: 'addTime', seconds: sec });
+    const dk = v.durationKey;
+    if (!dk || !s.step) return;
+    if (added.current.key !== s.step.key + s.step.sub) added.current = { key: s.step.key + s.step.sub, secs: 0 };
+    added.current.secs += sec;
+    saveDuration(dk, s.config.durations[dk] + added.current.secs);
+  };
   const override = (op: 'kill' | 'revive', id: string) => {
     const pseudo = s.playersById[id]!.pseudo;
     const question = op === 'kill' ? `Tuer ${pseudo} ? Sa mort et son rôle seront annoncés à tous.` : `Ressusciter ${pseudo} ? À utiliser pour corriger une erreur : l’annonce de sa mort disparaît et son rôle redevient secret.`;
@@ -192,7 +218,7 @@ function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => vo
               <button onClick={() => cmd({ type: 'mj.control', op: 'resume' })}>▶ Reprendre</button>
             )}
             {[30, 60, 120].map((sec) => (
-              <button key={sec} className="secondary" onClick={() => cmd({ type: 'mj.control', op: 'addTime', seconds: sec })}>
+              <button key={sec} className="secondary" onClick={() => addTime(sec)}>
                 +{sec < 60 ? `${sec} s` : `${sec / 60} min`}
               </button>
             ))}

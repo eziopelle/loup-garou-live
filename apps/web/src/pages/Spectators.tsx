@@ -20,6 +20,8 @@ const toPlan = (v: SpectatorView): PlanView => ({
   rooms: v.rooms,
   players: v.players.map(({ id, pseudo, photoUrl, roomId, alive, connected, revealedRole, tag }) => ({ id, pseudo, photoUrl, roomId, alive, connected, revealedRole, tag })),
   announcements: v.announcements,
+  vote: v.vote && v.step?.key.endsWith(':vote') ? { round: v.vote.round, candidates: v.vote.candidates, voters: v.vote.voters, ballots: v.vote.ballots } : null,
+  voteHistory: v.voteHistory,
   dawnHeld: v.dawnHeld,
   cue: v.cue,
   winner: v.winner,

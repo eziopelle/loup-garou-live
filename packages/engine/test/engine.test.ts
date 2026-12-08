@@ -170,6 +170,23 @@ describe('Jour et vote', () => {
     expect(g.err({ type: 'player.vote', playerId: a, targetId: b })).toBe('CANNOT_VOTE');
   });
 
+  it('le vote est visible en direct sur la TV et gardé dans l’historique', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    const [a, b, c] = g.state.vote!.voters as [string, string, string];
+    expect(planView(g.state).vote!.ballots).toEqual({});
+    g.ok({ type: 'player.vote', playerId: a, targetId: b });
+    g.ok({ type: 'player.vote', playerId: a, targetId: c }); // changement d'avis
+    expect(planView(g.state).vote!.ballots[a]).toBe(c);
+    expect(playerView(engine, g.state, b).voteHistory).toEqual([]);
+    expect(engine.durationKey(g.state)).toBe('vote');
+    g.finishSub();
+    const log = playerView(engine, g.state, b).voteHistory;
+    expect(log).toHaveLength(1);
+    expect(log[0]!.ballots[a]).toBe(c);
+    expect(planView(g.state).voteHistory).toHaveLength(1);
+  });
+
   it('égalité : le MJ relance un second tour limité aux ex aequo, puis tranche', () => {
     const g = Game.started(6, BASIC);
     g.until('vote');
