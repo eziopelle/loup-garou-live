@@ -811,9 +811,9 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
       case 'player.vote': {
         requireRunning(s);
         const st = s.step;
+        if (s.pausedRemaining !== null && st?.defId === 'vote') fail('PAUSED', 'La partie est en pause');
         if (!st || st.defId !== 'vote' || st.sub !== 'act' || s.deadline === null || at >= s.deadline)
           fail('VOTE_CLOSED', 'Le vote est clos');
-        if (s.pausedRemaining !== null) fail('PAUSED', 'La partie est en pause');
         const v = s.vote!;
         const voter = getPlayer(s, cmd.playerId);
         if (!voter.alive || !voter.canVote || !v.voters.includes(voter.id)) fail('CANNOT_VOTE', 'Tu ne peux pas voter');
@@ -841,25 +841,31 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
       }
       case 'mj.control': {
         requireRunning(s);
+        const traceControl = () =>
+          emit(s, at, out, 'mj.control', { op: cmd.op, seconds: cmd.op === 'addTime' ? cmd.seconds : undefined, key: s.step?.key }, { to: 'mj' });
         if (cmd.op === 'pause') {
           if (s.pausedRemaining !== null) fail('PAUSED', 'Déjà en pause');
+          traceControl();
           s.pausedRemaining = Math.max(0, (s.deadline ?? at) - at);
           s.deadline = null;
           emit(s, at, out, 'timer', { key: s.step?.key, deadline: null, paused: true, remaining: s.pausedRemaining }, { to: 'all' });
         } else if (cmd.op === 'resume') {
           if (s.pausedRemaining === null) fail('NOT_PAUSED', "La partie n'est pas en pause");
+          traceControl();
           s.deadline = at + s.pausedRemaining;
           s.pausedRemaining = null;
           emit(s, at, out, 'timer', { key: s.step?.key, deadline: s.deadline, paused: false }, { to: 'all' });
         } else if (cmd.op === 'addTime') {
-          const ms = Math.max(0, cmd.seconds) * 1000;
+          const ms = Math.max(0, Number(cmd.seconds) || 0) * 1000;
+          if (ms === 0) fail('INVALID_ACTION', 'Durée invalide');
+          traceControl();
           if (s.pausedRemaining !== null) s.pausedRemaining += ms;
           else if (s.deadline !== null) s.deadline += ms;
           emit(s, at, out, 'timer', { key: s.step?.key, deadline: s.deadline, paused: s.pausedRemaining !== null }, { to: 'all' });
         } else {
           if (s.pausedRemaining !== null) fail('PAUSED', 'Reprends la partie avant de passer une étape');
           if (!s.step) fail('NO_STEP', 'Aucune étape en cours');
-          emit(s, at, out, 'step.skipped', { key: s.step!.key }, { to: 'mj' });
+          traceControl();
           endSub(s, at, out);
         }
         return;
@@ -875,6 +881,11 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
           // Étape sans acteur restant : elle se termine.
           const st = s.step;
           if (st && st.phase === 'night' && st.actors.length === 0 && s.status === 'running') finishStep(s, at, out);
+          // La victoire est vérifiée après chaque mort, sauf si une réaction (Chasseur...) doit encore avoir lieu.
+          if (s.status === 'running' && s.step?.phase !== 'reaction' && !nextIsReaction(s)) {
+            const w = computeWinner(s);
+            if (w) gameOver(s, at, out, w);
+          }
         } else {
           if (p.alive) fail('INVALID_TARGET', 'Ce joueur est déjà vivant');
           p.alive = true;

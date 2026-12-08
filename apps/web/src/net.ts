@@ -1,3 +1,4 @@
+import type { GameEvent } from '@lg/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type Role = 'player' | 'mj' | 'plan' | 'spectators';
@@ -41,6 +42,8 @@ export function useGame<V = any>(code: string, role: Role) {
   const [error, setError] = useState<ServerError | null>(null);
   const [connected, setConnected] = useState(false);
   const [signals, setSignals] = useState<{ type: string; payload: any; at: number }[]>([]);
+  /** MJ seulement : journal complet (reçu à la connexion, puis complété par les signaux). */
+  const [journal, setJournal] = useState<GameEvent[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
@@ -62,6 +65,7 @@ export function useGame<V = any>(code: string, role: Role) {
         if (ev.data === 'pong') return;
         const msg = JSON.parse(ev.data);
         if (msg.t === 'view') setView(msg.view);
+        else if (msg.t === 'journal') setJournal(msg.events);
         else if (msg.t === 'welcome') {
           setWelcome(msg);
           if (msg.token) tokens.set('player', code, msg.token);
@@ -71,6 +75,12 @@ export function useGame<V = any>(code: string, role: Role) {
           setError({ code: 'BYE', message: msg.reason });
         } else if (msg.t === 'signal') {
           setSignals((s) => [...s.slice(-50), msg]);
+          if (msg.visibility)
+            setJournal((j) =>
+              j.length && j[j.length - 1]!.seq >= msg.seq
+                ? j
+                : [...j, { seq: msg.seq, type: msg.type, payload: msg.payload, at: msg.at, visibility: msg.visibility }],
+            );
           // Vibration sans son : réveil d'une étape ou rôle attribué.
           if ((msg.type === 'wake' || msg.type === 'role.assigned') && 'vibrate' in navigator) navigator.vibrate([200, 100, 200]);
         }
@@ -97,7 +107,7 @@ export function useGame<V = any>(code: string, role: Role) {
   }, []);
   const cmd = useCallback((c: unknown) => send({ t: 'cmd', cmd: c }), [send]);
 
-  return { view, welcome, error, connected, signals, send, cmd, clearError: () => setError(null) };
+  return { view, welcome, error, connected, signals, journal, send, cmd, clearError: () => setError(null) };
 }
 
 /** Temps restant avant une deadline du serveur, rafraîchi chaque seconde. */

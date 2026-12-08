@@ -1,4 +1,4 @@
-import type { Command } from '@lg/engine';
+import type { Command, GameEvent, Visibility } from '@lg/engine';
 
 /** Qui est derrière une connexion WebSocket. */
 export type Identity =
@@ -23,7 +23,9 @@ export type ClientMessage =
 export type ServerMessage =
   | { t: 'welcome'; role: Identity['kind']; playerId?: string; token?: string; code: string }
   | { t: 'view'; seq: number; view: unknown }
-  | { t: 'signal'; type: string; payload: Record<string, unknown>; at: number }
+  | { t: 'signal'; seq: number; type: string; payload: Record<string, unknown>; at: number; visibility?: Visibility }
+  /** Journal complet, envoyé au seul MJ à la connexion ; la suite arrive par les signaux. */
+  | { t: 'journal'; events: GameEvent[] }
   | { t: 'error'; code: string; message: string }
   | { t: 'bye'; reason: string };
 

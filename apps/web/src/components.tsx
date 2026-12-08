@@ -33,13 +33,14 @@ export function DayAnnouncements({ announcements, players }: { announcements: An
         ))}
       </div>
       {today
-        .filter((a) => ['idiot.pardoned', 'maid.took', 'vote.restricted', 'village.powersLost'].includes(a.type))
+        .filter((a) => ['idiot.pardoned', 'maid.took', 'vote.restricted', 'village.powersLost', 'revive'].includes(a.type))
         .map((a) => (
           <p key={a.seq} className="muted">
             {a.type === 'idiot.pardoned' && `${name(a.payload.playerId)} était l’Idiot du village : il survit mais ne vote plus.`}
             {a.type === 'maid.took' && `${name(a.payload.playerId)} était la Servante dévouée : elle prend le rôle de ${name(a.payload.eliminatedId)}.`}
             {a.type === 'vote.restricted' && `Le Bouc émissaire a choisi qui votera demain.`}
             {a.type === 'village.powersLost' && 'La Vieille branche a été éliminée : les villageois perdent leurs pouvoirs.'}
+            {a.type === 'revive' && `${name(a.payload.playerId)} revient à la vie (décision du MJ).`}
           </p>
         ))}
     </div>

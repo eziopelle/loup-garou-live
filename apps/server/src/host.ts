@@ -111,6 +111,9 @@ export class GameHost {
         return this.send(sock, { t: 'error', code: 'BAD_TOKEN', message: 'Jeton du MJ invalide' });
       sock.setIdentity({ kind: msg.role });
       this.send(sock, { t: 'welcome', role: msg.role, code });
+      if (msg.role === 'mj') {
+        this.send(sock, { t: 'journal', events: store.events() });
+      }
       return this.sendView(sock);
     }
     if (msg.role === 'plan') {
@@ -245,11 +248,13 @@ export class GameHost {
   private dispatchSignals(events: GameEvent[]) {
     const s = this.state();
     for (const e of events) {
-      const msg: ServerMessage = { t: 'signal', type: e.type, payload: e.payload, at: e.at };
+      const msg: ServerMessage = { t: 'signal', seq: e.seq, type: e.type, payload: e.payload, at: e.at };
+      // Le MJ reçoit aussi la visibilité : son journal dit à qui chaque information est allée.
+      const forMj: ServerMessage = { ...msg, visibility: e.visibility };
       for (const sock of this.env.sockets()) {
         const id = sock.identity();
         if (!id || !this.canSee(s, id, e)) continue;
-        this.send(sock, msg);
+        this.send(sock, id.kind === 'mj' ? forMj : msg);
       }
     }
   }
