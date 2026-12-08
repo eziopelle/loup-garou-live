@@ -1,11 +1,21 @@
 import type { LiveVote, PublicPlayer, VoteRecord } from '@lg/engine';
+import { Check, EyeSlash, Hourglass, X } from '@phosphor-icons/react';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { Avatar } from './brand';
 import { play } from './sound';
 
 type Ballots = Record<string, string | null>;
 
-const Pic = ({ p, cls = '', style }: { p: Pick<PublicPlayer, 'photoUrl' | 'pseudo'>; cls?: string; style?: CSSProperties }) =>
-  p.photoUrl ? <img className={cls} src={p.photoUrl} alt="" style={style} /> : <span className={`${cls} face-ph`} style={style} />;
+const Pic = ({ p, cls = '', style }: { p: Pick<PublicPlayer, 'photoUrl' | 'pseudo'> & { id?: string }; cls?: string; style?: CSSProperties }) => (
+  <Avatar p={p} className={cls} style={style} />
+);
+
+/** Grille la plus carrée possible : jusqu'à 5 colonnes, 15 joueurs tiennent sur 3 rangées sans défiler. */
+export function gridShape(n: number): { cols: number; rows: number } {
+  const rows = n <= 5 ? 1 : n <= 10 ? 2 : 3;
+  const cols = Math.min(Math.max(1, Math.ceil(n / rows)), n > 15 ? 6 : 5);
+  return { cols, rows: Math.ceil(n / cols) };
+}
 
 /** Sons du vote : un « toc » à chaque bulletin, un autre quand quelqu'un change d'avis. */
 export function useVoteSounds(ballots: Ballots | null | undefined, key: unknown) {
@@ -65,59 +75,70 @@ export function VoteBoard({ players, vote, record }: { players: PublicPlayer[]; 
   }, [reveal, record?.day, record?.round]);
 
   const title = reveal
-    ? `🗳️ Résultat du vote${record!.round === 2 ? ' · second tour' : ''}`
+    ? `Résultat du vote${record!.round === 2 ? ' · second tour' : ''}`
     : hidden
       ? vote!.open
-        ? '🤫 Vote secret : votez maintenant !'
-        : '🗣️ Débat · le vote secret ouvre à la fin du timer'
+        ? 'Vote secret : votez maintenant !'
+        : 'Débat en cours'
       : vote!.round === 2
-        ? '⚖️ Second tour'
-        : '🗳️ Vote du village';
+        ? 'Second tour'
+        : 'Qui est le loup\u00a0?';
+  const counts = new Map(players.map((p) => [p.id, hidden ? 0 : votersOf(p.id).length]));
+  const top = Math.max(0, ...counts.values());
+  const { cols, rows } = gridShape(players.length);
 
   return (
     <section className={`voteboard ${reveal ? 'reveal' : ''} ${hidden ? 'secret' : ''}`}>
-      <div className="vb-head">
-        <span>{title}</span>
-        {!(hidden && !vote!.open) && <span className="vb-progress"><b>{done}</b> / {eligible.length} {reveal ? 'votants' : 'ont voté'}</span>}
-      </div>
-      <div className="vb-grid">
+      <div className="vb-grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
         {players.map((p) => {
           const vs = hidden ? [] : votersOf(p.id);
           const out = vote ? !candidates.includes(p.id) : false;
+          const lead = top > 0 && vs.length === top;
           return (
-            <div key={p.id} className={`vb-card ${p.alive ? '' : 'dead'} ${out && p.alive ? 'out' : ''} ${vs.length ? 'has' : ''}`}>
-              <div className="vb-voters">
-                {vs.map((v) => <Pic key={v.id} p={v} cls="vb-mini" style={{ animationDelay: delay(v.id) }} />)}
+            <div key={p.id} className={`vb-card ${p.alive ? '' : 'dead'} ${out && p.alive ? 'out' : ''} ${vs.length ? 'has' : ''} ${lead ? 'lead' : ''}`}>
+              <div className="vb-ph">
+                <Pic p={p} cls="vb-photo" />
+                {vs.length > 0 && (
+                  <span className="vb-big" style={{ animationDelay: reveal ? delay(vs[vs.length - 1]!.id) : undefined }} aria-label={`${vs.length} vote${vs.length > 1 ? 's' : ''}`}>
+                    {vs.length}
+                  </span>
+                )}
+                <div className="vb-voters">
+                  {vs.map((v) => <Pic key={v.id} p={v} cls="vb-mini" style={{ animationDelay: delay(v.id) }} />)}
+                </div>
               </div>
-              <div className="vb-count" style={{ animationDelay: reveal && vs.length ? delay(vs[vs.length - 1]!.id) : undefined }}>
-                {vs.length > 0 ? `${vs.length} vote${vs.length > 1 ? 's' : ''}` : '\u00a0'}
-              </div>
-              <div className="vb-ph"><Pic p={p} cls="vb-photo" /></div>
-              <div className="vb-name">{p.alive ? '' : '🪦 '}{p.pseudo}</div>
+              <div className="vb-name">{p.pseudo}</div>
             </div>
           );
         })}
       </div>
-      {hidden ? (
-        <div className="vb-secret">
-          {vote!.open ? `🤫 ${done} bulletin${done > 1 ? 's' : ''} reçu${done > 1 ? 's' : ''} sur ${eligible.length} · personne ne voit les votes avant la fin` : '🗣️ Débattez ! Chacun aura quelques secondes pour voter en secret.'}
-        </div>
-      ) : (
-        <ul className="vb-status">
-          {eligible.map((p) => {
-            const t = ballots[p.id];
-            const voted = p.id in ballots;
-            return (
-              <li key={p.id} className={voted ? 'ok' : 'wait'} style={{ animationDelay: delay(p.id) }}>
-                <i />
-                <b>{p.pseudo}</b>
-                <span>{voted ? (t ? `a voté ${by.get(t)?.pseudo ?? '?'}` : 'ne vote contre personne') : reveal ? 'n’a pas voté' : 'en attente de vote'}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {!hidden && blanks.length > 0 && <div className="vb-blank muted">🤷 Sans vote : {blanks.map((b) => b.pseudo).join(', ')}</div>}
+      <aside className="vb-side">
+        <h2 className="vb-title">{title}</h2>
+        {!(hidden && !vote!.open) && (
+          <div className="vb-progress"><b>{done}</b><span>/ {eligible.length}</span><small>{reveal ? 'votants' : 'ont voté'}</small></div>
+        )}
+        {hidden ? (
+          <div className="vb-secret">
+            <EyeSlash size="2em" />
+            <p>{vote!.open ? 'Personne ne voit les votes avant la fin.' : 'Débattez ! À la fin du timer, chacun aura quelques secondes pour voter en secret.'}</p>
+          </div>
+        ) : (
+          <ul className="vb-status">
+            {eligible.map((p) => {
+              const t = ballots[p.id];
+              const voted = p.id in ballots;
+              return (
+                <li key={p.id} className={voted ? 'ok' : 'wait'} style={{ animationDelay: delay(p.id) }}>
+                  <i>{voted ? <Check weight="bold" /> : reveal ? <X weight="bold" /> : <Hourglass weight="bold" />}</i>
+                  <b>{p.pseudo}</b>
+                  <span>{voted ? (t ? <>→ <em>{by.get(t)?.pseudo ?? '?'}</em></> : 'personne') : reveal ? 'n’a pas voté' : 'réfléchit…'}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {!hidden && blanks.length > 0 && <div className="vb-blank muted">Sans vote : {blanks.map((b) => b.pseudo).join(', ')}</div>}
+      </aside>
     </section>
   );
 }
@@ -129,7 +150,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button className="secondary small" onClick={onClose}>✕ Fermer</button>
+          <button className="secondary small" onClick={onClose} aria-label="Fermer"><X weight="bold" /> Fermer</button>
         </div>
         <div className="sheet-body">{children}</div>
       </div>

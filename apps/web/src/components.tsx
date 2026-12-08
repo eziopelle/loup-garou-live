@@ -1,14 +1,16 @@
 import type { Announcement, PublicPlayer } from '@lg/engine';
-import { useEffect } from 'react';
+import { Crown, Heart, PawPrint, Skull, Smiley, Trophy } from '@phosphor-icons/react';
+import { useEffect, type ReactNode } from 'react';
+import { Avatar } from './brand';
 import { roleName } from './labels';
 import { roleEmoji, teamOf } from './roles';
 import { play } from './sound';
 
 const WINNERS: Record<string, string> = {
-  village: 'Le village a gagné 🎉',
-  wolves: 'Les loups-garous ont gagné 🐺',
-  lovers: 'Les amoureux ont gagné 💘',
-  angel: "L'Ange a gagné 😇",
+  village: 'Le village a gagné',
+  wolves: 'Les loups-garous ont gagné',
+  lovers: 'Les amoureux ont gagné',
+  angel: "L'Ange a gagné",
   none: 'Personne ne survit…',
 };
 export const winnerText = (w: string | null) => (w ? (WINNERS[w] ?? w) : '');
@@ -25,11 +27,11 @@ export function DayAnnouncements({ announcements, players }: { announcements: An
   return (
     <div className="card">
       {nightDeaths.length === 0 && <p>Personne n’est mort cette nuit.</p>}
-      {today.some((a) => a.type === 'bear.growl') && <p className="growl">🐻 Le MJ grogne !</p>}
+      {today.some((a) => a.type === 'bear.growl') && <p className="growl"><PawPrint /> Le MJ grogne !</p>}
       <div className="grid">
         {deaths.map((d) => (
           <div key={d.seq} className="player dead-reveal">
-            {photo(d.payload.playerId) ? <img src={photo(d.payload.playerId)!} alt="" /> : <div className="avatar" />}
+            <Avatar p={{ id: String(d.payload.playerId), pseudo: name(d.payload.playerId), photoUrl: photo(d.payload.playerId) }} className="avatar" />
             <div>{name(d.payload.playerId)}</div>
             <div className="flip badge">{d.payload.role ? roleName(d.payload.role as string) : 'rôle caché'}</div>
           </div>
@@ -50,7 +52,7 @@ export function DayAnnouncements({ announcements, players }: { announcements: An
   );
 }
 
-const WIN_EMOJI: Record<string, string> = { village: '🏆', wolves: '🐺', lovers: '💘', angel: '😇', none: '💀' };
+const WIN_ICON: Record<string, ReactNode> = { village: <Trophy />, wolves: <PawPrint />, lovers: <Heart weight="fill" />, angel: <Crown />, none: <Skull /> };
 
 /** Fin de partie : le camp gagnant en grand, puis tous les rôles dévoilés, gagnants mis en avant. */
 export function GameOver({ winner, players }: { winner: string | null; players: PublicPlayer[] }) {
@@ -62,23 +64,23 @@ export function GameOver({ winner, players }: { winner: string | null; players: 
   const sorted = [...players].sort((a, b) => Number(isWinner(b)) - Number(isWinner(a)));
   return (
     <section className={`gameover win-${winner ?? 'none'}`}>
-      <div className="confetti" aria-hidden>
+      <div className="sparks" aria-hidden>
         {Array.from({ length: 18 }, (_, i) => (
-          <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.6}s` }}>{['🎉', '✨', '🎊'][i % 3]}</span>
+          <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.6}s` }} />
         ))}
       </div>
       <div className="go-banner">
-        <span className="go-emoji">{WIN_EMOJI[winner ?? 'none'] ?? '🏁'}</span>
+        <span className="go-emoji">{WIN_ICON[winner ?? 'none'] ?? <Trophy />}</span>
         <h1>{winnerText(winner)}</h1>
-        <p className="muted">Fin de la partie · voici qui était qui 👇</p>
+        <p className="muted">Fin de la partie · voici qui était qui</p>
       </div>
       <div className="go-grid">
         {sorted.map((p, i) => (
-          <article key={p.id} className={`go-card ${isWinner(p) ? 'winner' : ''} ${p.alive ? '' : 'dead'}`} style={{ animationDelay: `${0.4 + i * 0.12}s` }}>
-            {p.photoUrl ? <img src={p.photoUrl} alt="" /> : <span className="face-ph" />}
+          <article key={p.id} className={`go-card ${isWinner(p) ? 'winner' : ''} ${p.alive ? '' : 'dead'}`} style={{ animationDelay: `${0.6 + i * 0.08}s` }}>
+            <Avatar p={p} />
             <b>{p.pseudo}</b>
             <span className="go-role">{roleEmoji(p.revealedRole)} {roleName(p.revealedRole)}</span>
-            <span className="go-state">{isWinner(p) ? '🏆 gagnant' : p.alive ? '🙂 vivant' : '💀 mort'}</span>
+            <span className="go-state">{isWinner(p) ? <><Trophy /> gagnant</> : p.alive ? <><Smiley /> vivant</> : <><Skull /> mort</>}</span>
           </article>
         ))}
       </div>

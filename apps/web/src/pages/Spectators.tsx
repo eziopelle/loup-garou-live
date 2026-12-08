@@ -3,10 +3,10 @@ import { useParams } from 'react-router';
 import { Logo, Signature } from '../brand';
 import { HouseMap } from '../housemap';
 import { PHASE_LABELS, roleName } from '../labels';
-import { fmt, tokens, useCountdown, useGame } from '../net';
+import { tokens, useGame } from '../net';
 import { roleEmoji } from '../roles';
 import { SalonStage } from '../salon';
-import { PlanScreen, TvFrame } from './Plan';
+import { PlanScreen, TvFrame, TvTimer } from './Plan';
 
 /** La vue spectateurs réduite à ce que le plan public a le droit d'afficher (aucun rôle, aucune position cachée). */
 const toPlan = (v: SpectatorView): PlanView => ({
@@ -37,7 +37,6 @@ export function Spectators() {
   const code = useParams().code!.toUpperCase();
   const game = useGame<SpectatorView>(code, 'spectators');
   const v = game.view;
-  const left = useCountdown(v?.timer.deadline ?? null, v?.timer.paused, v?.timer.remaining ?? null);
   if (!tokens.get('mj', code)) return <main><div className="error">À ouvrir depuis l’ordinateur du MJ.</div></main>;
   if (!v) return <main className="tv"><p className="muted">Connexion…</p></main>;
 
@@ -53,12 +52,12 @@ export function Spectators() {
     <TvFrame v={v} connected={game.connected}>
       <main className="tv plan night">
         <header className="tv-head">
-          <Logo size={64} glow />
-          <div style={{ flex: 1 }}>
-            <h1>👻 Spectateurs · {PHASE_LABELS[v.phase] ?? v.phase}</h1>
-            {v.step && <div className="step-label">{v.step.label}</div>}
-          </div>
-          <div className={`timer big-timer ${v.timer.paused ? 'is-paused' : ''}`}>{fmt(left)}</div>
+          <Logo size={56} glow />
+          <h1 className="tv-title">
+            Spectateurs · {PHASE_LABELS[v.phase] ?? v.phase}
+            {v.step && <span className="step-label"> · {v.step.label}</span>}
+          </h1>
+          <TvTimer v={v} />
         </header>
         <HouseMap
           rooms={v.rooms}

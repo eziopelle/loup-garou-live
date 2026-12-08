@@ -1,5 +1,7 @@
 import type { Announcement, PublicPlayer } from '@lg/engine';
+import { Bird, Heartbeat, PawPrint, Scales, SunHorizon } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Avatar } from './brand';
 import { ROLES, roleName } from './labels';
 import { FlipCard } from './roles';
 import { play } from './sound';
@@ -27,15 +29,18 @@ export function Cine({ variant = '', compact, children, back }: { variant?: stri
   );
 }
 
-const Face = ({ url, className = 'face-xl' }: { url: string | null; className?: string }) =>
-  url ? <img className={className} src={url} alt="" /> : <span className={`${className} face-ph`} />;
+const Face = ({ d, className = 'face-xl' }: { d: { id: string; pseudo: string; photoUrl: string | null }; className?: string }) => (
+  <Avatar p={d} className={className} />
+);
+/** Grand pictogramme d'une mise en scène. */
+const Big = ({ children, cls = '' }: { children: ReactNode; cls?: string }) => <span className={`emoji-xl icon-xl ${cls}`}>{children}</span>;
 
 // ─────────────────────────── Aube retenue : en attendant le MJ ───────────────────────────
 
 export function DawnWaiting({ compact }: { compact?: boolean }) {
   return (
     <Cine compact={compact} back={<span className="sun" />}>
-      <span className="emoji-xl">🌅</span>
+      <Big><SunHorizon /></Big>
       <div className="big-text">Le village se réveille…</div>
       <div className="sub-text">
         Le MJ s’apprête à annoncer les nouvelles <span className="dots"><span>.</span><span>.</span><span>.</span></span>
@@ -113,30 +118,30 @@ export function DeathReveal({ deaths, growl, seq, compact }: { deaths: Dead[]; g
     case 'intro':
       return (
         <Cine compact={compact} back={<span className="sun" />}>
-          <span className="emoji-xl">🌅</span>
+          <Big><SunHorizon /></Big>
           <div className="big-text">Le jour se lève…</div>
         </Cine>
       );
     case 'night':
       return (
         <Cine compact={compact} variant="blood" back={<span className="vignette" />}>
-          <span className="emoji-xl">🐺</span>
+          <Big cls="wolf"><PawPrint /></Big>
           <div className="big-text">Cette nuit…</div>
           <div className="sub-text">le village a-t-il été épargné ?</div>
         </Cine>
       );
     case 'nobody':
       return (
-        <Cine compact={compact} back={<div className="confetti">{['🎉', '✨', '🌟', '🎊', '☀️', '🕊️'].map((e, i) => <span key={i} style={{ left: `${8 + i * 17}%`, animationDelay: `${i * 0.7}s` }}>{e}</span>)}</div>}>
-          <span className="emoji-xl">😮‍💨</span>
-          <div className="big-text">Personne n’est mort cette nuit !</div>
-          <div className="sub-text">Les loups ont-ils dormi ? Ou la Sorcière veillait-elle… 🤔</div>
+        <Cine compact={compact} back={<span className="sun" />}>
+          <Big><Bird /></Big>
+          <div className="big-text">Personne n’est mort cette nuit</div>
+          <div className="sub-text">Les loups ont-ils dormi ? Ou la Sorcière veillait-elle…</div>
         </Cine>
       );
     case 'drum':
       return (
         <Cine compact={compact} variant="blood" back={<span className="vignette" />}>
-          <span className="emoji-xl shake">🥁</span>
+          <Big cls="beat"><Heartbeat /></Big>
           <div className="big-text">La victime est…</div>
           <div className="sub-text dots"><span>●</span><span>●</span><span>●</span></div>
         </Cine>
@@ -144,23 +149,23 @@ export function DeathReveal({ deaths, growl, seq, compact }: { deaths: Dead[]; g
     case 'face':
       return (
         <Cine compact={compact} variant="blood" back={<span className="vignette" />}>
-          <Face url={d!.photoUrl} className="face-xl dying" />
-          <div className="big-text">☠️ {d!.pseudo}</div>
+          <Face d={d!} className="face-xl dying" />
+          <div className="display-name">{d!.pseudo}</div>
           <div className="sub-text">n’a pas survécu à la nuit…</div>
         </Cine>
       );
     case 'role':
       return (
         <Cine compact={compact} variant="blood">
-          <div className="big-text" style={{ fontSize: compact ? '1.3rem' : undefined }}>☠️ {d!.pseudo}</div>
+          <div className="display-name sm">{d!.pseudo}</div>
           <div className="roles-row">
             {role ? (
-              <FlipCard roleId={role.id} name={role.name} description={role.description} shown={flipped} />
+              <FlipCard roleId={role.id} name={role.name} description={role.description} shown={flipped} bare={!compact} />
             ) : (
-              <div className="big-text">🤐 Son rôle reste secret…</div>
+              <div className="big-text">Son rôle reste secret…</div>
             )}
           </div>
-          <div className="sub-text">{flipped && role ? `Son rôle était : ${roleName(role.id)} !` : 'Son rôle était…'}</div>
+          {!(flipped && role) && <div className="sub-text">Son rôle était…</div>}
         </Cine>
       );
     case 'summary':
@@ -171,18 +176,18 @@ export function DeathReveal({ deaths, growl, seq, compact }: { deaths: Dead[]; g
 export function DawnSummary({ deaths, growl, compact }: { deaths: Dead[]; growl: boolean; compact?: boolean }) {
   return (
     <Cine compact={compact}>
-      <div className="big-text">{deaths.length === 0 ? '☀️ Une nuit paisible' : `☀️ Le village pleure ${deaths.length} mort${deaths.length > 1 ? 's' : ''}`}</div>
-      {growl && <div className="growl">🐻 Le MJ grogne ! Un loup est tout près…</div>}
+      <div className="big-text">{deaths.length === 0 ? 'Une nuit paisible' : `Le village pleure ${deaths.length} mort${deaths.length > 1 ? 's' : ''}`}</div>
+      {growl && <div className="growl"><PawPrint /> Le MJ grogne ! Un loup est tout près…</div>}
       <div className="summary-row">
         {deaths.map((d) => (
           <div className="sum" key={d.id}>
-            <Face url={d.photoUrl} className="" />
+            <Face d={d} className="" />
             <div>{d.pseudo}</div>
             <div className="badge">{d.role ? `${roleName(d.role)}` : 'rôle caché'}</div>
           </div>
         ))}
       </div>
-      <div className="sub-text">Place au débat : qui est le loup parmi vous ? 🗳️</div>
+      <div className="sub-text">Place au débat : qui est le loup parmi vous ?</div>
     </Cine>
   );
 }
@@ -257,7 +262,7 @@ export function VerdictReveal({ verdict, compact }: { verdict: Verdict; compact?
   if (idx === 0)
     return (
       <Cine variant="blood" compact={compact} back={<div className="vignette" />}>
-        <span className="emoji-xl">⚖️</span>
+        <Big><Scales /></Big>
         <div className="big-text">Le village a tranché…</div>
         <div className="sub-text">Les bulletins sont comptés <span className="dots"><span>.</span><span>.</span><span>.</span></span></div>
       </Cine>
@@ -265,32 +270,33 @@ export function VerdictReveal({ verdict, compact }: { verdict: Verdict; compact?
   if (verdict.kind === 'nobody' || !w)
     return (
       <Cine compact={compact}>
-        <span className="emoji-xl">🕊️</span>
+        <Big><Bird /></Big>
         <div className="big-text">Personne n’est éliminé</div>
-        <div className="sub-text">Le village n’a pas réussi à se décider 🤷</div>
+        <div className="sub-text">Le village n’a pas réussi à se décider</div>
       </Cine>
     );
   if (verdict.kind === 'spared')
     return (
       <Cine compact={compact}>
-        <Face url={w.photoUrl} />
-        <div className="big-text">😅 {w.pseudo} est épargné(e) !</div>
+        <Face d={w} />
+        <div className="display-name">{w.pseudo}</div>
+        <div className="big-text">est épargné(e) !</div>
         <div className="sub-text">Le sort en a décidé autrement…</div>
       </Cine>
     );
   if (idx === 1)
     return (
       <Cine variant="blood" compact={compact} back={<div className="vignette" />}>
-        <Face url={w.photoUrl} className="face-xl dying" />
-        <div className="big-text">🔥 {w.pseudo}</div>
+        <Face d={w} className="face-xl dying" />
+        <div className="display-name">{w.pseudo}</div>
         <div className="sub-text">est éliminé(e) par le village…</div>
       </Cine>
     );
   return (
     <Cine variant="blood" compact={compact}>
-      <div className="big-text">🔥 {w.pseudo}</div>
-      <FlipCard roleId={role?.id ?? null} name={role?.name ?? ''} description={role?.description ?? ''} shown={flipped && !!role} />
-      <div className="sub-text">{role && flipped ? `Son rôle était : ${role.name} !` : <>Son rôle était <span className="dots"><span>.</span><span>.</span><span>.</span></span></>}</div>
+      <div className="display-name sm">{w.pseudo}</div>
+      <FlipCard roleId={role?.id ?? null} name={role?.name ?? ''} description={role?.description ?? ''} shown={flipped && !!role} bare={!compact} />
+      {!(role && flipped) && <div className="sub-text">Son rôle était <span className="dots"><span>.</span><span>.</span><span>.</span></span></div>}
     </Cine>
   );
 }

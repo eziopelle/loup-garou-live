@@ -1,3 +1,4 @@
+import { SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
 /**
@@ -5,7 +6,7 @@ import { useEffect, useState } from 'react';
  * Pour utiliser de vrais enregistrements, déposer `/sounds/<nom>.mp3` dans `apps/web/public/sounds/` :
  * il remplace automatiquement le son de synthèse du même nom.
  */
-export type SoundName = 'vote' | 'change' | 'voteStart' | 'drumroll' | 'drum' | 'sting' | 'rooster' | 'whoosh' | 'gong' | 'potion' | 'wolf';
+export type SoundName = 'vote' | 'change' | 'voteStart' | 'drumroll' | 'drum' | 'sting' | 'rooster' | 'whoosh' | 'gong' | 'potion' | 'wolf' | 'tick' | 'pop' | 'seal';
 
 const KEY = 'lg.sound';
 let ctx: AudioContext | null = null;
@@ -109,9 +110,24 @@ function timpani(c: AudioContext, t: number, peak = 0.9, pitch = 95) {
 
 const SYNTH: Record<SoundName, (c: AudioContext, t: number) => void> = {
   // Vote posé : petit « toc » de bois.
+  // (hauteur légèrement variée à chaque bulletin, ±2 demi-tons, pour que la salle n'entende pas une mitraillette)
   vote(c, t) {
-    tone(c, 'triangle', 880, 420, t, 0.12, 0.5, 0.003);
-    tone(c, 'sine', 1320, 990, t + 0.02, 0.1, 0.18, 0.003);
+    const k = 2 ** ((Math.random() * 4 - 2) / 12);
+    tone(c, 'triangle', 880 * k, 420 * k, t, 0.12, 0.5, 0.003);
+    tone(c, 'sine', 1320 * k, 990 * k, t + 0.02, 0.1, 0.18, 0.003);
+  },
+  // Dernières secondes du timer : tic-tac sec.
+  tick(c, t) {
+    tone(c, 'square', 1800, 1700, t, 0.03, 0.08, 0.001);
+  },
+  // Un joueur arrive dans le lobby : « pop » doux.
+  pop(c, t) {
+    tone(c, 'sine', 420, 880, t, 0.09, 0.3, 0.004);
+  },
+  // Changement de moment : coup sourd et grave, puis une note tenue.
+  seal(c, t) {
+    timpani(c, t, 0.7, 55);
+    tone(c, 'sine', 110, 108, t + 0.04, 1.2, 0.2, 0.03);
   },
   // Vote modifié : deux notes qui se croisent.
   change(c, t) {
@@ -234,8 +250,8 @@ export function play(name: SoundName, delayMs = 0) {
 export function SoundToggle() {
   const s = useSoundState();
   if (!s.enabled)
-    return <button className="secondary small" onClick={() => s.setEnabled(true)}>🔇 Son coupé</button>;
+    return <button className="secondary small" onClick={() => s.setEnabled(true)}><SpeakerSlash /> Son coupé</button>;
   if (!s.ready)
-    return <button className="small pulse-btn" onClick={() => { s.unlock(); play('drum'); }}>🔊 Activer le son</button>;
-  return <button className="secondary small" onClick={() => s.setEnabled(false)}>🔊 Son activé</button>;
+    return <button className="small pulse-btn" onClick={() => { s.unlock(); play('drum'); }}><SpeakerHigh /> Activer le son</button>;
+  return <button className="secondary small" onClick={() => s.setEnabled(false)}><SpeakerHigh /> Son activé</button>;
 }

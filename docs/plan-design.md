@@ -237,3 +237,22 @@
 - Accessibilité : [WCAG 2.2 – contraste](https://w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [WCAG 2.2 – cibles](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum) · [web.dev – mouvement](https://web.dev/learn/accessibility/motion) · [MDN](https://developer.mozilla.org/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion) · [WebKit](https://webkit.org/blog/7551/responsive-design-for-motion/) · [Primer](https://primer.style/accessibility/design-guidance/motion-and-animation)
 - Mode sombre : [NN/g – problèmes](https://nngroup.com/articles/dark-mode-users-issues) · [NN/g – dark mode](https://www.nngroup.com/articles/dark-mode/)
 - Mouvement : [Material Components – Motion](https://github.com/material-components/material-components-android/blob/master/docs/theming/Motion.md) · [Material – durée](https://m1.material.io/motion/duration-easing.html) · [Atlassian](https://atlassian.design/foundations/motion/applying-motion) · [Game feel](https://Www.wikipedia.org/wiki/Game_feel) · [Game Developer](https://gamedeveloper.com/design/squeezing-more-juice-out-of-your-game-design-)
+
+---
+
+## 6. Mise en œuvre (décembre 2026)
+
+**Fait**
+- Typographie : Fraunces (titres en capitales) à la place de Montserrat Alternates ; tailles minimales relevées (TV ≥ 1 rem fluide, téléphone ≥ 13 px).
+- Couleurs : surfaces opaques `--surface-1/2/3`, `--blood-text` pour le rouge lisible, `--warn`, couleurs d'équipe.
+- Icônes Phosphor (MIT, duotone) à la place des emojis d'interface : phases, dock, vote, carte, sons, fin de partie, salon. Les emojis restent seulement dans les illustrations de rôles de secours et l'écran MJ.
+- Avatars de repli : initiale(s) sur une teinte désaturée propre au joueur (même couleur sur tous les écrans).
+- TV : zone de sécurité ≈ 5 %, en-tête sur une ligne, commandes (son, animations, plein écran) qui s'effacent après 3 s, timer masqué pendant l'aube, le verdict et le lever du soleil, tic-tac et pulsation rouge sur les 10 dernières secondes.
+- Vote TV : grille de 1 à 3 rangées (jusqu'à 5 colonnes, 15 joueurs sans défiler), photos carrées, compteur géant or sur le meneur, pastilles des votants posées sur la photo, colonne de statut à droite (coche verte / sablier ambre).
+- Révélations (aube, verdict) : nom en display, carte de rôle à ~45 % de la hauteur, sans texte d'explication sur la TV, plus de phrase redondante.
+- Lobby TV : QR géant à gauche, code en très grand, mosaïque des joueurs à droite avec un « pop » à chaque arrivée.
+- Téléphone : en-tête compact (timer + puce de la pièce), vote en premier (grille 3 colonnes, sélection or + coche + vibration), morts de la nuit en une ligne, « Regarde la TV » pendant l'aube et le verdict, écran neutre « Ferme les yeux », lobby en mosaïque 4 colonnes et consignes en 3 pictos, dock en icônes 56 px.
+- Mouvement : tokens `--ease-*` / `--t-*`, transition « sceau » (logo, 1,1 s, son grave) à chaque changement de phase sur la TV, mode « Animations réduites » (réglage système ou bouton TV) qui remplace tout par des fondus.
+- Sons ajoutés : `tick`, `pop`, `seal` ; le « toc » du vote varie de ±2 demi-tons.
+
+**Reste à faire** : illustrations des rôles et dos de carte, vrais fichiers sons, vrai plan de la maison, audit axe automatisé, test réel à 15 joueurs.

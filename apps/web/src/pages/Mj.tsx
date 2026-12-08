@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router';
 import { DURATION_LABELS, PHASE_LABELS, ROLES, actionLabel, roleName } from '../labels';
 import { fmt, tokens, useCountdown, useGame } from '../net';
 import { winnerText } from '../components';
-import { BrandBar } from '../brand';
+import { BrandBar, Avatar } from '../brand';
 import { roleEmoji } from '../roles';
 import { pendingDefaults, saveDuration } from '../durations';
 import { clock, journalLines, journalText } from '../journal';
@@ -86,7 +86,7 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
           const p = s.playersById[id]!;
           return (
             <div className="player" key={id}>
-              {p.photoUrl ? <img src={p.photoUrl} alt="" /> : <div className="avatar" />}
+              <Avatar p={p} className="avatar" />
               <div><span className={`dot ${p.connected ? '' : 'off'}`} />{p.pseudo}</div>
               <button className="secondary small" onClick={() => cmd({ type: 'mj.kick', playerId: id })}>Retirer</button>
             </div>

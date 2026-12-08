@@ -1,3 +1,4 @@
+import { Camera } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { gameExists, tokens, useGame } from '../net';
@@ -32,7 +33,7 @@ export function Join() {
     return (
       <main>
         <BrandBar />
-        <h1>🎟️ Rejoindre une partie</h1>
+        <h1>Rejoindre une partie</h1>
         <label htmlFor="code">Code de la partie</label>
         <div className="row">
           <input id="code" value={code} maxLength={6} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} />
@@ -67,18 +68,18 @@ function JoinForm({ code }: { code: string }) {
   return (
     <main>
       <BrandBar />
-      <h1>🐺 Partie {code}</h1>
+      <h1>Partie {code}</h1>
       {status && status !== 'lobby' ? (
         <div className="error">La partie a déjà commencé.</div>
       ) : (
         <>
-          <label htmlFor="pseudo">✏️ Ton pseudo</label>
+          <label htmlFor="pseudo">Ton pseudo</label>
           <input id="pseudo" value={pseudo} maxLength={20} onChange={(e) => setPseudo(e.target.value)} />
-          <label>🤳 Ton selfie</label>
+          <label>Ton selfie</label>
           <div className="row">
             {photo ? <img className="avatar" src={photo} alt="" /> : <div className="avatar" />}
             <label className="button secondary selfie-btn">
-              📸 {photo ? 'Reprendre la photo' : 'Prendre mon selfie'}
+              <Camera size="1.4em" /> {photo ? 'Reprendre la photo' : 'Prendre mon selfie'}
               <input type="file" accept="image/*" capture="user" hidden onChange={(e) => onFile(e.target.files?.[0])} />
             </label>
           </div>
@@ -90,7 +91,7 @@ function JoinForm({ code }: { code: string }) {
                 game.send({ t: 'join', pseudo: pseudo.trim(), photo });
               }}
             >
-              Rejoindre 🚪
+              Rejoindre
             </button>
           </p>
           {game.error && <div className="error">{game.error.message}</div>}

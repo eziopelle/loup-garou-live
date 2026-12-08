@@ -1,24 +1,38 @@
 /* ───────────────────────── Joueurs du XI · Loup-Garou Live ─────────────────────────
    Palette tirée du logo (vert forêt nuit #0a2119 + blanc os), accents or pâle et émeraude.
-   Polices : Montserrat (texte), Montserrat Alternates (titres), Montserrat Subrayada (signature). */
+   Direction artistique « Veillée » (docs/plan-design.md) : Fraunces en capitales (titres), Montserrat (texte),
+   Montserrat Subrayada (signature). Surfaces opaques, or pour le sacré, rouge sang pour la mort. */
 :root {
   color-scheme: dark;
   --bg: #050f0b;
   --forest: #0a2119;           /* fond du logo */
-  --surface: rgba(18, 52, 40, .62);
-  --surface-solid: #0f2c22;
-  --surface-2: #164434;
+  --surface-1: #0c1f18;
+  --surface-2: #12302a;
+  --surface-3: #1a3f35;
+  --surface: var(--surface-1);
+  --surface-solid: var(--surface-2);
   --line: rgba(190, 235, 214, .13);
   --text: #eef4ef;
-  --muted: #8db3a2;
+  --muted: #9dbfb0;
   --accent: #ecdca3;           /* or pâle */
+  --gold: #ecdca3;
   --accent-2: #3ddc97;         /* émeraude */
   --danger: #ea5b4e;
-  --blood: #b3262b;
+  --blood: #b3262b;            /* fond seulement */
+  --blood-text: #ff6b5e;       /* le rouge lisible sur fond sombre (≈ 6:1) */
   --ok: #3ddc97;
+  --warn: #f2b544;
+  --team-village: #3ddc97;
+  --team-wolves: #ff6b5e;
+  --team-solo: #a78bfa;
+  /* Mouvement : 3 courbes, 4 durées */
+  --ease-std: cubic-bezier(.2, 0, 0, 1);
+  --ease-in-em: cubic-bezier(.05, .7, .1, 1);
+  --ease-out-em: cubic-bezier(.3, 0, .8, .15);
+  --t-fast: 150ms; --t-std: 250ms; --t-slow: 450ms; --t-drama: 900ms;
   --violet: #a78bfa;
   --f-body: 'Montserrat', system-ui, sans-serif;
-  --f-title: 'Montserrat Alternates', 'Montserrat', sans-serif;
+  --f-title: 'Fraunces', Georgia, 'Times New Roman', serif;
   --f-mark: 'Montserrat Subrayada', 'Montserrat', sans-serif;
   font-family: var(--f-body);
   background: var(--bg);
@@ -444,3 +458,236 @@ main.phone > .cardwrap { flex: 0 0 auto; }
 .go-card.winner .go-state { color: var(--accent-2); }
 .go-card.dead img, .go-card.dead .face-ph { filter: grayscale(1); opacity: .7; }
 .selfie-btn { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--text); cursor: pointer; }
+
+/* ═════════════════════════ Veillée · plan design (docs/plan-design.md) ═════════════════════════
+   Titres en Fraunces capitales, surfaces opaques, icônes Phosphor, TV en zone de sécurité de 5 %,
+   un seul langage de mouvement (tokens --ease-* / --t-*), mode « animations réduites ». */
+
+/* ── Typographie ── */
+h1, h2, h3, .apptitle, .big, .timer, .rs-name, .rh-num, .rh-name, .cine .big-text, .sr-text b, .potion b {
+  font-family: var(--f-title); font-weight: 700; letter-spacing: .02em; font-optical-sizing: auto;
+}
+h1 { text-transform: uppercase; letter-spacing: .04em; font-weight: 900; font-size: clamp(1.5rem, 6vw, 2.1rem); }
+.card h2 { font-family: var(--f-title); font-size: 1.15rem; font-weight: 700; }
+h2 { font-family: var(--f-body); font-weight: 800; }
+.apptitle { font-weight: 900; }
+.timer { font-family: var(--f-body); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.big { font-family: var(--f-body); font-weight: 800; }
+.small { font-size: .8125rem; }
+.badge { font-size: .72rem; }
+body { font-size: 1rem; }
+svg { vertical-align: -.18em; flex: 0 0 auto; }
+button svg, .badge svg, .chip svg { margin-right: .1em; }
+
+/* ── Surfaces opaques ── */
+.card { background: var(--surface-1); }
+.player, .vb-card, .go-card { background: var(--surface-1); }
+button.secondary, .button.secondary { background: var(--surface-2); }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button, .button { min-height: 44px; }
+button.small { min-height: 36px; }
+button.danger { color: var(--blood-text); }
+.error { background: #2a0f0e; }
+.errors li, .win-wolves .go-banner h1 { color: var(--blood-text); }
+
+/* ── Avatars de repli : initiales sur la teinte du joueur ── */
+.face-ph { display: grid; place-items: center; background: linear-gradient(160deg, var(--tint, #2f6b55), color-mix(in srgb, var(--tint, #2f6b55) 45%, #050f0b)); color: #f3efe0; overflow: hidden; container-type: inline-size; }
+.face-ph { position: relative; }
+.face-ph .ini { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--f-title); font-weight: 700; font-size: 38cqw; line-height: 1; letter-spacing: .02em; }
+.vb-mini.face-ph .ini, .mini .face-ph .ini { font-size: 42cqw; }
+
+/* ═════════ Téléphone ═════════ */
+.phone-head { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'logo name timer' 'sub sub sub'; align-items: center; gap: 6px 10px; margin: 0 0 12px; }
+.phone-head .logo { grid-area: logo; }
+.ph-name { grid-area: name; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-timer { grid-area: timer; font-weight: 800; font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.ph-timer.ending { color: var(--blood-text); animation: tickpulse 1s var(--ease-std) infinite; }
+.ph-sub { grid-area: sub; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.room-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: var(--r-sm); background: var(--gold); color: #17180a; font-weight: 700; font-size: .85rem; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.room-chip b { font-family: var(--f-title); font-size: 1.05rem; }
+.night-line { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--blood); background: #1a0d0c; border-radius: var(--r-sm); font-size: .9rem; }
+.night-line svg { color: var(--blood-text); }
+
+/* Vote du téléphone : l'action d'abord */
+.vote-panel { margin: 0 0 12px; }
+.vote-title { font-family: var(--f-title); text-transform: uppercase; font-weight: 900; letter-spacing: .04em; font-size: 1.35rem; color: var(--text); margin: 0 0 8px; }
+.vote-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.vote-pick { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; min-height: 88px; background: var(--surface-1); color: var(--text); border: 1px solid var(--line); border-radius: var(--r); text-transform: none; letter-spacing: 0; font-size: .9rem;
+  transition: transform var(--t-fast) var(--ease-std), border-color var(--t-fast) var(--ease-std), background var(--t-fast); }
+.vote-pick:active:not(:disabled) { transform: scale(.97); }
+.vote-pick .vp-face { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-sm); display: block; }
+.vote-pick .vp-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.vote-pick.on { border: 2px solid var(--gold); padding: 5px; background: #2a2613; box-shadow: 0 0 0 3px rgba(236, 220, 163, .18); }
+.vote-pick.on .vp-name { color: var(--gold); }
+.vote-pick:disabled { opacity: .35; }
+.vp-check { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--gold); color: #17180a; animation: popin var(--t-slow) var(--ease-in-em) both; }
+.vp-check svg { margin: 0; vertical-align: 0; }
+.vote-mine { margin: 12px 0 8px; }
+.vote-panel button.secondary.small.on { border-color: var(--gold); color: var(--gold); }
+@keyframes popin { from { transform: scale(0); } }
+
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 8px; margin-top: 10px; }
+.pick { min-height: 56px; text-transform: none; letter-spacing: 0; font-size: .95rem; }
+.pick.on { background: #2a2613; color: var(--gold); border: 2px solid var(--gold); }
+
+/* « Regarde la TV » */
+.look-tv { flex: 1 0 auto; min-height: 46dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 24px; }
+.look-tv-icon { font-size: 4.5rem; color: var(--gold); animation: floaty 3.2s ease-in-out infinite; }
+.look-tv-title { font-family: var(--f-title); font-weight: 900; text-transform: uppercase; letter-spacing: .06em; font-size: 1.8rem; margin: 0; }
+.look-tv .logo { animation: sealpulse 2.4s var(--ease-std) infinite; }
+
+/* Écran neutre */
+.neutral { text-align: center; padding: 28px 12px; }
+.neutral-icon { font-size: 3.4rem; color: var(--gold); display: block; animation: floaty 3.2s ease-in-out infinite; }
+.neutral-title { font-family: var(--f-title); font-weight: 900; text-transform: uppercase; letter-spacing: .05em; font-size: 1.5rem; margin: 8px 0 4px; }
+.neutral.is-night .neutral-icon { color: #b8c7ff; }
+
+/* Lobby téléphone : mosaïque compacte, consignes en pictos */
+.mosaic { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; margin: 12px 0; }
+.mosaic-p { margin: 0; text-align: center; font-size: .8125rem; font-weight: 700; min-width: 0; }
+.mosaic-p img, .mosaic-p .face-ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r); display: block; margin-bottom: 4px; }
+.mosaic-p figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mosaic-p.me img, .mosaic-p.me .face-ph { outline: 2px solid var(--gold); outline-offset: 2px; }
+.hint .tips { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hint .tips li { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: .8125rem; line-height: 1.3; padding: 10px 6px; background: var(--surface-2); border-radius: var(--r-sm); }
+.hint .tips svg { color: var(--gold); }
+
+.dock button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; background: var(--surface-2); }
+.holdhint svg { color: var(--gold); }
+
+/* ═════════ TV : zone de sécurité (≈ 5 %) et commandes qui s'effacent ═════════ */
+.tv.plan { padding: max(27px, 3.5vh) max(48px, 4vw); font-size: clamp(1.1rem, 1.5vw, 1.75rem); }
+.tv-head { display: flex; align-items: center; gap: clamp(12px, 1.5vw, 28px); margin: 0 0 clamp(8px, 1.6vh, 20px); padding-bottom: clamp(6px, 1.2vh, 14px); border-bottom: 1px solid var(--hair); }
+.tv-title { flex: 1; margin: 0; font-size: clamp(1.6rem, 2.8vw, 3.5rem); line-height: 1.05; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-title .step-label { font-family: var(--f-body); font-size: .55em; font-weight: 700; letter-spacing: .02em; text-transform: none; color: var(--gold); }
+.big-timer { font-size: clamp(2.6rem, 5vw, 6rem); line-height: 1; display: inline-flex; align-items: center; gap: .15em; background: none; color: var(--text); -webkit-text-fill-color: currentColor; }
+.big-timer.ending { color: var(--blood-text); animation: tickpulse 1s var(--ease-std) infinite; }
+@keyframes tickpulse { 0% { transform: scale(1.08); } 30%, 100% { transform: scale(1); } }
+.tv-float { top: max(27px, 3.5vh); right: max(48px, 4vw); background: rgba(0, 0, 0, .55); }
+.tv-float .big-timer { font-size: clamp(1.8rem, 3vw, 3.2rem); }
+.tv-corner { left: max(48px, 4vw); bottom: max(20px, 2.5vh); opacity: .85; transition: opacity var(--t-slow) var(--ease-std); }
+.tv-corner.idle { opacity: 0; pointer-events: none; }
+.tv-stats { gap: 24px; font-size: clamp(1rem, 1.4vw, 1.5rem); }
+.tv .signature { font-size: clamp(.8rem, 1vw, 1.1rem); }
+.pause-banner.big { font-size: clamp(1.6rem, 2.6vw, 3rem); display: flex; align-items: center; justify-content: center; gap: 12px; }
+
+/* ── Vote TV : grille multi-rangées + colonne de statut ── */
+.voteboard { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 24%); gap: clamp(14px, 2vw, 36px); flex: 1 1 auto; min-height: 0; }
+.vb-grid { gap: clamp(8px, 1vw, 18px); align-content: stretch; min-height: 0; }
+.vb-card { max-height: none; padding: clamp(5px, .5vw, 10px); gap: clamp(4px, .6vh, 10px); justify-content: flex-start; transform: none; transition: border-color var(--t-std) var(--ease-std), box-shadow var(--t-std) var(--ease-std), opacity var(--t-std); }
+.vb-card.has { transform: none; }
+.vb-card.lead { border: 2px solid var(--gold); box-shadow: 0 0 0 4px rgba(236, 220, 163, .16), 0 0 50px rgba(236, 220, 163, .25); }
+.vb-card.dead { opacity: .32; }
+.vb-ph { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; container-type: size; }
+.vb-photo { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); max-width: none; max-height: none; object-fit: cover; border-radius: var(--r-sm); }
+.vb-ph .vb-big { right: calc((100cqw - min(100cqw, 100cqh)) / 2 + 3%); top: calc((100cqh - min(100cqw, 100cqh)) / 2 + 3%); }
+.vb-ph .vb-voters { left: calc((100cqw - min(100cqw, 100cqh)) / 2 + 4px); right: calc((100cqw - min(100cqw, 100cqh)) / 2 + 4px); bottom: calc((100cqh - min(100cqw, 100cqh)) / 2 + 6px); }
+.vb-name { font-size: clamp(1rem, 1.5vw, 1.75rem); text-align: center; }
+.vb-voters { position: absolute; left: 4px; right: 4px; bottom: 6px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-height: 0; }
+.vb-mini { height: clamp(26px, 4vh, 48px); width: auto; margin-left: -6px; border: 2px solid var(--gold); animation: dropin var(--t-slow) var(--ease-in-em) both; }
+.vb-big { position: absolute; top: 4%; right: 4%; min-width: 1.4em; padding: 0 .25em; text-align: center; font-family: var(--f-title); font-weight: 900; font-size: clamp(1.6rem, 3.4vw, 4rem); line-height: 1.15; color: #17180a; background: var(--gold); border-radius: var(--r-sm); box-shadow: 0 6px 22px rgba(0, 0, 0, .5); animation: popin var(--t-slow) var(--ease-in-em) both; }
+.vb-card:not(.lead) .vb-big { background: var(--surface-3); color: var(--text); font-size: clamp(1.1rem, 2vw, 2.4rem); }
+@keyframes dropin { from { opacity: 0; transform: translateY(-40px) scale(.6); } }
+.vb-side { display: flex; flex-direction: column; min-height: 0; gap: clamp(8px, 1.4vh, 16px); border-left: 1px solid var(--hair); padding-left: clamp(14px, 1.6vw, 30px); }
+.vb-title { margin: 0; font-family: var(--f-title); font-weight: 900; font-size: clamp(1.3rem, 2vw, 2.4rem); text-transform: uppercase; letter-spacing: .04em; color: var(--text); line-height: 1.1; }
+.vb-progress { display: flex; align-items: baseline; gap: .3em; color: var(--muted); font-weight: 800; }
+.vb-progress b { color: var(--ok); font-size: clamp(2.4rem, 4vw, 4.6rem); line-height: 1; }
+.vb-progress span { font-size: clamp(1.4rem, 2vw, 2.4rem); }
+.vb-progress small { font-size: clamp(.9rem, 1.1vw, 1.3rem); font-weight: 700; }
+.vb-status { columns: auto; max-height: none; flex: 1 1 auto; overflow: hidden; display: flex; flex-direction: column; gap: clamp(2px, .5vh, 8px); font-size: clamp(1rem, 1.4vw, 1.6rem); }
+.vb-status li { gap: .5em; padding: 2px 0; }
+.vb-status li i { width: 1.3em; height: 1.3em; display: grid; place-items: center; border-radius: 50%; font-size: .8em; box-shadow: none; }
+.vb-status li i svg { margin: 0; vertical-align: 0; }
+.vb-status li.ok i { background: var(--ok); color: #05130c; box-shadow: none; }
+.vb-status li.wait i { background: var(--warn); color: #241800; box-shadow: none; animation: none; }
+.vb-status li.wait span { color: var(--muted); font-style: italic; }
+.vb-status li.ok span { color: var(--text); }
+.vb-status li em { font-style: normal; color: var(--gold); font-weight: 700; }
+.vb-secret { border: 1px dashed var(--hair); border-radius: var(--r-sm); padding: 16px; text-align: left; color: var(--gold); font-size: clamp(1rem, 1.4vw, 1.6rem); }
+.vb-secret p { margin: 8px 0 0; color: var(--text); font-weight: 600; }
+.vb-blank { font-size: clamp(.9rem, 1.1vw, 1.3rem); }
+.voteboard.reveal .vb-big { animation: popin var(--t-slow) var(--ease-in-em) both; }
+
+/* ── Lobby TV : QR géant à gauche, mosaïque des joueurs à droite ── */
+.lobby-tv { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: clamp(24px, 4vw, 80px); align-items: center; }
+.lobby-join { display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2vh, 24px); text-align: center; }
+.lobby-brand { display: flex; align-items: center; gap: 18px; text-align: left; }
+.lobby-brand h1 { margin: 0; font-size: clamp(1.8rem, 3vw, 3.6rem); }
+.lobby-brand .wordmark { font-size: clamp(.8rem, 1vw, 1.1rem); }
+.lobby-qr { width: min(100%, 52vh); border-radius: var(--r); border: 10px solid #f3efe0; }
+.lobby-how { margin: 0; font-size: clamp(1.1rem, 1.5vw, 1.75rem); }
+.lobby-code { font-weight: 800; font-size: clamp(3rem, 6vw, 7rem); letter-spacing: .18em; color: var(--gold); line-height: 1; font-variant-numeric: tabular-nums; }
+.lobby-players { align-self: stretch; display: flex; flex-direction: column; min-height: 0; }
+.lobby-players h2 { font-family: var(--f-title); font-weight: 900; text-transform: uppercase; letter-spacing: .05em; color: var(--text); font-size: clamp(1.4rem, 2.2vw, 2.6rem); margin: 0 0 clamp(10px, 2vh, 24px); }
+.lobby-mosaic { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(110px, 10vw, 200px), 1fr)); gap: clamp(12px, 1.4vw, 24px); align-content: start; overflow: hidden; }
+.lobby-p { margin: 0; text-align: center; font-weight: 700; font-size: clamp(1rem, 1.3vw, 1.5rem); animation: dropin var(--t-slow) var(--ease-in-em) both; }
+.lobby-av { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r); display: block; margin-bottom: 6px; }
+.lobby-p figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Grands moments ── */
+.icon-xl { display: grid; place-items: center; font-size: clamp(5rem, 14vmin, 11rem); color: var(--gold); line-height: 1; filter: drop-shadow(0 10px 40px rgba(0, 0, 0, .5)); animation: rise var(--t-drama) var(--ease-in-em) both; }
+.icon-xl.wolf { color: var(--blood-text); }
+.icon-xl.violet { color: var(--violet); }
+.icon-xl.beat { animation: heartbeat-scale 1s var(--ease-std) infinite; }
+@keyframes heartbeat-scale { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.12); } 28% { transform: scale(1); } 42% { transform: scale(1.08); } }
+.cine .eyes { color: var(--blood-text); }
+.cine .big-text { font-weight: 900; text-transform: uppercase; letter-spacing: .04em; }
+.display-name { font-family: var(--f-title); font-weight: 900; text-transform: uppercase; letter-spacing: .03em; line-height: .95; font-size: clamp(4rem, 8vw, 9rem); color: #fff; text-shadow: 0 8px 50px rgba(0, 0, 0, .7); animation: rise var(--t-drama) var(--ease-in-em) both; }
+.display-name.sm { font-size: clamp(2.6rem, 5vw, 5.5rem); }
+.cine.compact .display-name { font-size: clamp(2.2rem, 9vw, 3rem); }
+.cine .flipcard { width: min(45vh, 70vw, 560px); }
+.cine.compact .flipcard, .cine.inline .flipcard { width: min(58vw, 220px); }
+.flipcard.bare .face.front .art { flex-basis: 70%; }
+.flipcard.bare .face.front h3 { font-size: 9cqw; }
+.flipcard.bare .face.front .tagline { font-size: 3.6cqw; }
+.cine .face-xl { border-radius: var(--r); border-width: 4px; }
+.cine .face-xl.face-ph .ini { font-size: 34cqw; }
+.go-emoji { color: var(--gold); }
+.win-wolves .go-emoji { color: var(--blood-text); }
+.go-state svg { margin-right: .2em; }
+
+/* Étincelles dorées (remplacent les confettis emoji) */
+.sparks span { position: absolute; top: -4%; width: 6px; height: 14px; border-radius: 2px; background: var(--gold); opacity: .8; animation: confetti 5s linear infinite; pointer-events: none; }
+.sparks span:nth-child(3n) { background: var(--ok); }
+.sparks span:nth-child(4n) { width: 8px; height: 8px; border-radius: 50%; }
+
+/* ── Sceau : transition entre deux moments ── */
+.seal { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: #020806; pointer-events: none; animation: sealbg 1100ms var(--ease-std) both; }
+.seal-mark { display: flex; flex-direction: column; align-items: center; gap: 18px; animation: sealin 1100ms var(--ease-in-em) both; }
+.seal-label { font-family: var(--f-title); font-weight: 900; letter-spacing: .14em; font-size: clamp(1.6rem, 3vw, 3.4rem); color: var(--gold); }
+@keyframes sealbg { 0% { opacity: 0; } 23% { opacity: 1; } 77% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sealin { 0% { opacity: 0; transform: scale(1.25); } 30% { opacity: 1; transform: scale(1); } 77% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sealpulse { 50% { box-shadow: 0 0 0 2px rgba(236, 220, 163, .6), 0 0 46px rgba(236, 220, 163, .45); } }
+
+/* ── Carte de la maison : icônes à la place des emojis ── */
+.room-tile .state { color: var(--gold); }
+.room-tile.dead .state { color: var(--blood-text); }
+.room-tile .you { color: var(--gold); }
+
+/* ═════════ Animations réduites (système ou interrupteur TV) ═════════
+   Retournements, zooms, chutes et secousses deviennent des fondus ; pas de flash ; le son reste. */
+/* (prefers-reduced-motion est relayé par la classe html.reduce-motion, voir motion.tsx) */
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+  animation-name: fadein !important; animation-duration: 200ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important;
+  transition-duration: 200ms !important;
+}
+html.reduce-motion .flipinner { transition: none !important; }
+html.reduce-motion .seal, html.reduce-motion .seal-mark { animation: sealbg 1100ms linear both !important; }
+html.reduce-motion .sunrise { animation: srfade 6.8s both !important; }
+html.reduce-motion .sparks, html.reduce-motion .confetti, html.reduce-motion .rays, html.reduce-motion .vignette { display: none; }
+
+/* ═════════ Écrans étroits / TV ═════════ */
+@media (max-width: 900px) {
+  .voteboard { grid-template-columns: 1fr; }
+  .vb-side { border-left: 0; padding-left: 0; border-top: 1px solid var(--hair); padding-top: 10px; }
+  .lobby-tv { grid-template-columns: 1fr; }
+}
+@media (max-width: 360px) {
+  .vote-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mosaic { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Fin de partie sur la TV : des cartes assez grandes pour être lues du canapé */
+.tv .go-grid { grid-template-columns: repeat(auto-fit, minmax(clamp(150px, 11vw, 240px), 1fr)); align-content: center; }
+.tv .go-card b { font-size: clamp(1.1rem, 1.5vw, 1.75rem); }
+.tv .go-role { font-size: clamp(1rem, 1.2vw, 1.4rem); }
+.tv .go-state { font-size: clamp(.8rem, 1vw, 1.1rem); }
