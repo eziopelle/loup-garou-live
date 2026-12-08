@@ -10,10 +10,17 @@
     "run_worker_first": ["/api/*"]
   },
   "durable_objects": {
-    "bindings": [{ "name": "GAME", "class_name": "GameRoom" }]
+    "bindings": [
+      { "name": "GAME", "class_name": "GameRoom" },
+      // Registre du village : les comptes des habitués (prénom + photo), d'une partie à l'autre.
+      { "name": "VILLAGE", "class_name": "VillageRoom" }
+    ]
   },
   // Journaux consultables dans le tableau de bord Cloudflare (gratuit), utiles pendant une vraie partie.
   "observability": { "enabled": true },
   // Offre gratuite : Durable Objects avec stockage SQLite.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GameRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["VillageRoom"] }
+  ]
 }

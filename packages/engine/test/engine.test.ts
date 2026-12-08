@@ -499,3 +499,17 @@ describe('Mise en scène du MJ', () => {
     expect(JSON.stringify(planView(g.state))).not.toContain('actorStates');
   });
 });
+
+describe('maître du jeu', () => {
+  it('le MJ choisit qui anime : visible par tous, modifiable à tout moment', () => {
+    const e = engine;
+    let s = createGame({ id: 'g', code: 'ABCDEF' });
+    s = e.reduce(s, { type: 'mj.master', master: { name: 'Victor', photoUrl: '/api/games/ABCDEF/accounts/a1/photo', accountId: 'a1' } }, 0).state;
+    expect(s.config.master).toEqual({ name: 'Victor', photoUrl: '/api/games/ABCDEF/accounts/a1/photo', accountId: 'a1' });
+    expect(planView(s).master?.name).toBe('Victor');
+    // Une adresse de photo externe est refusée (rien ne sort de l'app).
+    s = e.reduce(s, { type: 'mj.master', master: { name: 'Paul', photoUrl: 'https://ailleurs.example/x.jpg' } }, 0).state;
+    expect(s.config.master?.photoUrl).toBeNull();
+    expect(e.reduce(s, { type: 'mj.master', master: { name: '  ', photoUrl: null } }, 0).error?.code).toBe('BAD_MASTER');
+  });
+});

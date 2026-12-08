@@ -1,5 +1,5 @@
 /** Recadre le selfie en carré de 200 px et le compresse en JPEG (moins de 50 Ko). */
-export async function compressSelfie(file: File): Promise<string> {
+export async function compressSelfie(file: Blob): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const size = 200;
   const canvas = document.createElement('canvas');

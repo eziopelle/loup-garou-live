@@ -6,6 +6,8 @@ import { DURATION_LABELS, PHASE_LABELS, ROLES, actionLabel, roleName } from '../
 import { fmt, tokens, useCountdown, useGame } from '../net';
 import { winnerText } from '../components';
 import { BrandBar, Avatar } from '../brand';
+import { MasterBadge } from './Join';
+import { MasterPicker, VillageAdmin } from './MjVillage';
 import { roleEmoji } from '../roles';
 import { pendingDefaults, saveDuration } from '../durations';
 import { clock, journalLines, journalText } from '../journal';
@@ -35,6 +37,7 @@ export function Mj() {
         <a className="button secondary" href={`/spectateurs/${code}`} target="_blank" rel="noreferrer">👀 Vue spectateurs</a>
       </div>
       {game.error && <div className="error">{game.error.message}</div>}
+      {s.status !== 'lobby' && s.config.master && <MasterBadge master={s.config.master} />}
       {s.status === 'lobby' ? <Lobby v={v} code={code} cmd={game.cmd} /> : <Running v={v} cmd={game.cmd} journal={game.journal} code={code} />}
     </main>
   );
@@ -72,6 +75,7 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
 
   return (
     <>
+      <MasterPicker code={code} master={s.config.master ?? null} players={s.players.map((id) => s.playersById[id]!)} cmd={cmd} />
       <div className="card row" style={{ alignItems: 'flex-start' }}>
         {qr && <img src={qr} alt="QR code pour rejoindre" width={180} height={180} style={{ borderRadius: 8 }} />}
         <div>
@@ -93,6 +97,8 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
           );
         })}
       </div>
+
+      <VillageAdmin code={code} />
 
       <h2>Salles</h2>
       <div className="card">

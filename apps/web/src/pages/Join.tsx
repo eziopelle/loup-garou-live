@@ -1,9 +1,10 @@
-import { Camera } from '@phosphor-icons/react';
+import type { PlanView } from '@lg/engine';
+import { UserPlus } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { gameExists, tokens, useGame } from '../net';
-import { BrandBar, Signature } from '../brand';
-import { compressSelfie } from '../photo';
+import { Avatar, BrandBar, Signature } from '../brand';
+import { NewAccountForm, PeoplePicker, photoOf, rememberAccount, sameName, useAccounts, villageChanged, type Account } from '../village';
 
 export function Join() {
   const params = useParams();
@@ -48,56 +49,77 @@ export function Join() {
 
 function JoinForm({ code }: { code: string }) {
   const nav = useNavigate();
-  const game = useGame(code, 'player');
-  const [pseudo, setPseudo] = useState('');
-  const [photo, setPhoto] = useState<string | null>(null);
+  const game = useGame<PlanView>(code, 'player');
+  const { accounts, error: listError } = useAccounts(code);
+  const [picked, setPicked] = useState<Account | null>(null);
+  const [creating, setCreating] = useState(false);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    if (game.welcome?.role === 'player') nav(`/play/${code}`, { replace: true });
-  }, [game.welcome, code, nav]);
+    if (game.welcome?.role === 'player') {
+      if (picked) rememberAccount(picked.id);
+      nav(`/play/${code}`, { replace: true });
+    }
+  }, [game.welcome, code, nav, picked]);
   useEffect(() => {
     if (game.error) setSending(false);
   }, [game.error]);
 
-  const onFile = async (f: File | undefined) => {
-    if (f) setPhoto(await compressSelfie(f));
+  const v = game.view;
+  const status = v?.status;
+  const inGame = (a: Account): string | false =>
+    v?.master && sameName(v.master.name, a.name) ? 'maître du jeu' : v?.players.some((p) => sameName(p.pseudo, a.name)) ? 'déjà là' : false;
+  const join = async (a: Account, photo?: string | null) => {
+    setSending(true);
+    setPicked(a);
+    const ph = photo !== undefined ? photo : await photoOf(a);
+    game.send({ t: 'join', pseudo: a.name, photo: ph });
   };
-  const status = (game.view as any)?.status;
+  const noAccounts = accounts !== null && accounts.length === 0;
 
   return (
-    <main>
+    <main className="join">
       <BrandBar />
       <h1>Partie {code}</h1>
+      {v?.master && <MasterBadge master={v.master} />}
       {status && status !== 'lobby' ? (
         <div className="error">La partie a déjà commencé.</div>
+      ) : creating || noAccounts ? (
+        <>
+          <h2 className="join-q">Crée ton compte</h2>
+          <p className="muted">Ton prénom et ta photo te suivront dans les prochaines parties.</p>
+          <NewAccountForm code={code} submitLabel="Créer mon compte et rejoindre" onCreated={(a, photo) => { villageChanged(); void join(a, photo); }} />
+          {!noAccounts && <button className="secondary small" onClick={() => setCreating(false)}>← Revenir à la liste</button>}
+        </>
       ) : (
         <>
-          <label htmlFor="pseudo">Ton pseudo</label>
-          <input id="pseudo" value={pseudo} maxLength={20} onChange={(e) => setPseudo(e.target.value)} />
-          <label>Ton selfie</label>
-          <div className="row">
-            {photo ? <img className="avatar" src={photo} alt="" /> : <div className="avatar" />}
-            <label className="button secondary selfie-btn">
-              <Camera size="1.4em" /> {photo ? 'Reprendre la photo' : 'Prendre mon selfie'}
-              <input type="file" accept="image/*" capture="user" hidden onChange={(e) => onFile(e.target.files?.[0])} />
-            </label>
-          </div>
-          <p>
-            <button
-              disabled={!pseudo.trim() || !game.connected || sending}
-              onClick={() => {
-                setSending(true);
-                game.send({ t: 'join', pseudo: pseudo.trim(), photo });
-              }}
-            >
-              Rejoindre
+          <h2 className="join-q">Es-tu l’un de ces participants ?</h2>
+          {accounts === null ? <p className="muted">Chargement…</p> : (
+            <PeoplePicker accounts={accounts} taken={inGame} selected={picked?.id ?? null} onPick={setPicked} />
+          )}
+          {listError && <div className="error">{listError}</div>}
+          <div className="join-actions">
+            <button className="big-cta" disabled={!picked || !game.connected || sending} onClick={() => picked && void join(picked)}>
+              {picked ? `Oui, je suis ${picked.name}` : 'Choisis ton prénom'}
             </button>
-          </p>
-          {game.error && <div className="error">{game.error.message}</div>}
+            <button className="secondary" onClick={() => { setPicked(null); setCreating(true); }}>
+              <UserPlus /> Non, je ne suis pas dans la liste
+            </button>
+          </div>
         </>
       )}
+      {game.error && <div className="error">{game.error.message}</div>}
       <Signature />
     </main>
+  );
+}
+
+/** « Maître du jeu : X », avec sa photo. */
+export function MasterBadge({ master, big }: { master: { name: string; photoUrl: string | null }; big?: boolean }) {
+  return (
+    <div className={`master-badge ${big ? 'big' : ''}`}>
+      <Avatar p={{ pseudo: master.name, photoUrl: master.photoUrl }} className="mb-face" />
+      <span><small>Maître du jeu</small><b>{master.name}</b></span>
+    </div>
   );
 }

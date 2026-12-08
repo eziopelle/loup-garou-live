@@ -25,6 +25,7 @@ const toPlan = (v: SpectatorView): PlanView => ({
   dawnHeld: v.dawnHeld,
   cue: v.cue,
   winner: v.winner,
+  master: v.master,
 });
 
 /**

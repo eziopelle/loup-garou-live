@@ -78,6 +78,10 @@ export class GameHost {
     return mjToken;
   }
 
+  isMjToken(token: string): boolean {
+    return Boolean(token) && token === this.env.store.getMeta('mjToken');
+  }
+
   photo(playerId: string): string | null {
     return this.env.store.photo(playerId);
   }

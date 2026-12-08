@@ -1,6 +1,6 @@
 import type { Engine } from './engine.js';
 import { allPlayers, occupiedRooms, player, roomOf } from './helpers.js';
-import type { DurationKey, GameEvent, GameState, Phase, PlayerId, Room, VoteRecord, Winner } from './types.js';
+import type { DurationKey, GameEvent, GameMaster, GameState, Phase, PlayerId, Room, VoteRecord, Winner } from './types.js';
 
 /** Historique public des votes terminés (c'est un vote à main levée). */
 const voteHistory = (s: GameState): VoteRecord[] => structuredClone(s.voteLog ?? []);
@@ -188,6 +188,8 @@ export interface PlayerView {
   dawnHeld: boolean;
   cue: ActiveCue | null;
   winner: Winner | null;
+  /** Maître du jeu de la partie (prénom, photo). */
+  master: GameMaster | null;
 }
 
 export function playerView(engine: Engine, s: GameState, id: PlayerId): PlayerView {
@@ -265,6 +267,7 @@ export function playerView(engine: Engine, s: GameState, id: PlayerId): PlayerVi
     dawnHeld: isDawnHeld(s),
     cue: activeCue(s),
     winner: s.winner,
+    master: s.config.master ?? null,
   };
 }
 
@@ -286,6 +289,8 @@ export interface PlanView {
   dawnHeld: boolean;
   cue: ActiveCue | null;
   winner: Winner | null;
+  /** Maître du jeu de la partie (prénom, photo). */
+  master: GameMaster | null;
 }
 
 export function planView(s: GameState): PlanView {
@@ -305,6 +310,7 @@ export function planView(s: GameState): PlanView {
     dawnHeld: isDawnHeld(s),
     cue: activeCue(s),
     winner: s.winner,
+    master: s.config.master ?? null,
   };
 }
 
@@ -360,6 +366,8 @@ export interface SpectatorView {
   announcements: Announcement[];
   chat: { seq: number; playerId: PlayerId; text: string; at: number }[];
   winner: Winner | null;
+  /** Maître du jeu de la partie (prénom, photo). */
+  master: GameMaster | null;
 }
 
 export function spectatorView(engine: Engine, s: GameState): SpectatorView {
@@ -411,6 +419,7 @@ export function spectatorView(engine: Engine, s: GameState): SpectatorView {
       .slice(-100)
       .map((e) => ({ seq: e.seq, playerId: e.payload.playerId as string, text: e.payload.text as string, at: e.at })),
     winner: s.winner,
+    master: s.config.master ?? null,
   };
 }
 

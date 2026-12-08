@@ -691,3 +691,47 @@ html.reduce-motion .sparks, html.reduce-motion .confetti, html.reduce-motion .ra
 .tv .go-card b { font-size: clamp(1.1rem, 1.5vw, 1.75rem); }
 .tv .go-role { font-size: clamp(1rem, 1.2vw, 1.4rem); }
 .tv .go-state { font-size: clamp(.8rem, 1vw, 1.1rem); }
+
+/* ═════════ Comptes du village : « Qui es-tu ? », maître du jeu ═════════ */
+.join-q { font-family: var(--f-title); font-weight: 900; text-transform: uppercase; letter-spacing: .04em; font-size: 1.3rem; color: var(--text); margin: 16px 0 10px; }
+.people { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+@media (min-width: 560px) { .people { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); } }
+.person { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; min-height: 88px; background: var(--surface-1); color: var(--text); border: 1px solid var(--line); border-radius: var(--r); text-transform: none; letter-spacing: 0; font-size: .9rem;
+  transition: transform var(--t-fast) var(--ease-std), border-color var(--t-fast); }
+.person:active:not(:disabled) { transform: scale(.97); }
+.person-face { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-sm); display: block; }
+.person-name { font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person.on { border: 2px solid var(--gold); padding: 5px; background: #2a2613; }
+.person.on .person-name { color: var(--gold); }
+.person.mine:not(.on) { border-color: var(--hair); }
+.person:disabled { opacity: .4; }
+.person-tag { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); white-space: nowrap; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; padding: 2px 6px; border-radius: var(--r-sm); background: rgba(0, 0, 0, .7); color: var(--muted); }
+.person-tag.gold { background: var(--gold); color: #17180a; }
+.join-actions { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 0 calc(8px + env(safe-area-inset-bottom)); margin-top: 8px; background: linear-gradient(180deg, transparent, var(--bg) 22%); }
+.join-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.new-account input { width: 100%; }
+
+.master-badge { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border: 1px solid var(--hair); border-radius: var(--r); background: var(--surface-1); }
+.master-badge .mb-face { width: 40px; height: 40px; border-radius: var(--r-sm); object-fit: cover; display: block; flex: 0 0 auto; }
+.master-badge span { display: flex; flex-direction: column; line-height: 1.15; }
+.master-badge small { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: var(--gold); }
+.master-badge b { font-size: 1.05rem; }
+.master-badge.big { padding: 10px 18px 10px 10px; }
+.master-badge.big .mb-face { width: 72px; height: 72px; }
+.master-badge.big b { font-family: var(--f-title); font-size: 1.5rem; }
+.tv .master-badge { flex: 0 0 auto; }
+.tv .master-badge .mb-face { width: clamp(40px, 3.6vw, 64px); height: clamp(40px, 3.6vw, 64px); }
+.tv .master-badge b { font-size: clamp(1rem, 1.3vw, 1.5rem); }
+.tv .master-badge.big .mb-face { width: clamp(64px, 6vw, 110px); height: clamp(64px, 6vw, 110px); }
+.tv .master-badge.big b { font-size: clamp(1.4rem, 2vw, 2.4rem); }
+.master-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.master-card.open { display: block; border-top-color: var(--gold); }
+
+.village-admin summary { cursor: pointer; list-style: none; }
+.village-admin summary h2 { display: inline-flex; gap: 8px; align-items: center; margin: 0; }
+.village-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 12px; }
+.village-p { margin: 0; text-align: center; font-size: .85rem; font-weight: 700; position: relative; }
+.village-p img, .village-p .face-ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r); display: block; margin-bottom: 4px; }
+.village-p button { position: absolute; top: 4px; right: 4px; min-height: 30px; padding: 4px 6px; }
+.lobby-players-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 clamp(10px, 2vh, 24px); }
+.lobby-players-head h2 { margin: 0; }

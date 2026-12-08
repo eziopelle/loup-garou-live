@@ -14,6 +14,7 @@ import { FlipCard, roleEmoji } from '../roles';
 import { play } from '../sound';
 import { Sunrise, useSunrise } from '../sunrise';
 import { Sheet, VoteHistory } from '../votes';
+import { MasterBadge } from './Join';
 import { useWakeLock } from '../wakelock';
 
 type View = PlayerView & { spectators?: SpectatorView };
@@ -106,6 +107,7 @@ function Lobby({ v, leave }: { v: View; leave: () => void }) {
   return (
     <>
       <h1>En attente du MJ…</h1>
+      {v.master && <MasterBadge master={v.master} />}
       <p className="muted">{v.players.length} joueur{v.players.length > 1 ? 's' : ''} au village</p>
       <InstallHint />
       <div className="mosaic">

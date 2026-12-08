@@ -788,6 +788,15 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
         emit(s, at, out, 'config', { config: s.config }, { to: 'all' });
         return;
       }
+      case 'mj.master': {
+        const m = cmd.master;
+        if (m && !String(m.name ?? '').trim()) fail('BAD_MASTER', 'Prénom du maître du jeu manquant');
+        s.config.master = m
+          ? { name: String(m.name).trim().slice(0, 40), photoUrl: typeof m.photoUrl === 'string' && m.photoUrl.startsWith('/api/') ? m.photoUrl : null, accountId: m.accountId ?? null }
+          : null;
+        emit(s, at, out, 'master', { master: s.config.master }, { to: 'all' });
+        return;
+      }
       case 'mj.start': {
         requireLobby(s);
         const errors = validateConfig(s);

@@ -49,6 +49,15 @@ export interface GameConfig {
   durations: Durations;
   /** Vote secret : pas de vote en direct ; à la fin du débat, chacun a quelques secondes pour voter, puis tout est dévoilé. */
   secretVote?: boolean;
+  /** Qui anime la partie (compte du village choisi par le MJ) : affiché sur la TV, les téléphones et l'écran MJ. */
+  master?: GameMaster | null;
+}
+
+/** Maître du jeu affiché : prénom et photo de son compte. */
+export interface GameMaster {
+  name: string;
+  photoUrl: string | null;
+  accountId?: string | null;
 }
 
 export type DeathCause =
@@ -229,6 +238,7 @@ export type Command =
   | { type: 'dead.chat'; playerId: PlayerId; text: string }
   | { type: 'mj.config'; config: Partial<GameConfig> }
   | { type: 'mj.kick'; playerId: PlayerId }
+  | { type: 'mj.master'; master: GameMaster | null }
   | { type: 'mj.start'; seed: number }
   | { type: 'mj.action'; actionType: string; targetId?: string; targetIds?: string[] }
   | { type: 'mj.tieBreak'; mode: 'revote' }
@@ -240,6 +250,7 @@ export type Command =
 
 export type ErrorCode =
   | 'NOT_IN_LOBBY'
+  | 'BAD_MASTER'
   | 'NOT_RUNNING'
   | 'PSEUDO_TAKEN'
   | 'PLAYER_EXISTS'
