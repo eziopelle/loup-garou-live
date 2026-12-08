@@ -2,7 +2,7 @@ import { DURATION_KEYS, type DurationKey, type MjView, type Room } from '@lg/eng
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { DURATION_LABELS, PHASE_LABELS, ROLES, roleName } from '../labels';
+import { DURATION_LABELS, PHASE_LABELS, ROLES, actionLabel, roleName } from '../labels';
 import { fmt, tokens, useCountdown, useGame } from '../net';
 
 export function Mj() {
@@ -184,8 +184,8 @@ function Running({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
             <button className="secondary" onClick={() => cmd({ type: 'mj.control', op: 'skipStep' })}>Passer l’étape</button>
           </div>
         )}
-        <p className="muted">Les écrans de saisie du MJ (victime des loups, potions, égalité) arrivent au jalon M3.</p>
       </div>
+      {s.step && s.status === 'running' && <StepPanel v={v} cmd={cmd} />}
       <h2>Carte des lieux</h2>
       <table>
         <thead><tr><th>Joueur</th><th>Rôle</th><th>Chambre</th><th>Où</th><th /></tr></thead>
@@ -205,5 +205,61 @@ function Running({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
         </tbody>
       </table>
     </>
+  );
+}
+
+/** Étape en cours côté MJ : qui est réveillé, et saisie des choix (victime des loups, potions). */
+function StepPanel({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
+  const s = v.state;
+  const st = s.step!;
+  const name = (id: string) => s.playersById[id]?.pseudo ?? s.config.rooms.find((r) => r.id === id)?.name ?? id;
+  const [pending, setPending] = useState<{ type: string; target: string } | null>(null);
+  useEffect(() => setPending(null), [st.key]);
+  const victims = s.pendingDeaths;
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>{st.label}</h2>
+      {st.actors.length > 0 && <p>Réveillés : {st.actors.map(name).join(', ')}</p>}
+      {st.defId === 'witch.potions' && (
+        <p>
+          Victime(s) à montrer à la Sorcière :{' '}
+          <strong>{victims.length ? victims.map((d) => name(d.playerId) + (d.final ? ' (définitif)' : '')).join(', ') : 'aucune'}</strong>
+        </p>
+      )}
+      {st.actions.length > 0 && (
+        <p className="muted">Déjà saisi : {st.actions.map((a) => `${actionLabel(st.defId, a.type)} → ${a.targetId ? name(a.targetId) : (a.targetIds ?? []).map(name).join(' + ')}`).join(' · ')}</p>
+      )}
+      {v.mjStep && st.sub === 'act' && (
+        <>
+          {v.mjStep.actionTypes.map((t) => (
+            <div key={t}>
+              <label>{actionLabel(st.defId, t)}</label>
+              <div className="row">
+                {v.mjStep!.targets[t]!.map((id) => (
+                  <button
+                    key={id}
+                    className={pending?.type === t && pending.target === id ? '' : 'secondary'}
+                    onClick={() => setPending({ type: t, target: id })}
+                  >
+                    {name(id)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="row" style={{ marginTop: 12 }}>
+            {pending && (
+              <button onClick={() => { cmd({ type: 'mj.action', actionType: pending.type, targetId: pending.target }); setPending(null); }}>
+                Confirmer : {actionLabel(st.defId, pending.type)} → {name(pending.target)}
+              </button>
+            )}
+            <button className="secondary" onClick={() => cmd({ type: 'mj.action', actionType: 'done' })}>
+              {v.mjStep.actionTypes.length ? 'Terminer sans choisir' : 'Terminer l’étape'}
+            </button>
+          </div>
+        </>
+      )}
+      {st.sub === 'return' && <p className="muted">Retour en cours : les acteurs regagnent leur pièce.</p>}
+    </div>
   );
 }

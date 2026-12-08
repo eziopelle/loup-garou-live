@@ -18,6 +18,7 @@ export const cupid: RoleDefinition = {
       actors: (s) => alivePlayersWithRole(s, 'cupid'),
       act: 'cupid',
       input: 'player',
+      instruction: () => 'Désigne les deux joueurs qui tombent amoureux (tu peux te choisir).',
       actionTypes: ['pair'],
       targetCount: 2,
       targets: (s) => alivePlayers(s).map((p) => p.id),
@@ -41,6 +42,13 @@ export const cupid: RoleDefinition = {
       actors: (_s, d) => [d.mover as string, d.host as string],
       act: 'loversMeet',
       input: 'none',
+      instruction: (s, actor, d) => {
+        const mover = player(s, d.mover as string);
+        const host = player(s, d.host as string);
+        return actor === mover.id
+          ? `Tu es amoureux de ${host.pseudo} ! Rejoins-le sans bruit : ${roomOf(s, host.roomId!)?.name ?? ''}.`
+          : `Tu es amoureux de ${mover.pseudo} ! Reste dans ta pièce : il vient te rejoindre.`;
+      },
       onStart: (s, ctx, d) => ctx.setLocation(d.mover as string, player(s, d.host as string).roomId!),
     },
     {
@@ -51,6 +59,7 @@ export const cupid: RoleDefinition = {
       actors: (_s, d) => [d.mover as string],
       act: 'loversReturn',
       input: 'none',
+      instruction: (s, actor) => `Regagne ta pièce sans bruit : ${roomOf(s, player(s, actor).roomId!)?.name ?? ''}.`,
       onEnd: (s, ctx, d) => ctx.setLocation(d.mover as string, player(s, d.mover as string).roomId!),
     },
   ],

@@ -19,6 +19,7 @@ export const werewolf: RoleDefinition = {
       act: 'wolves',
       ret: 'wolvesReturn',
       input: 'mj',
+      instruction: () => 'Descends au salon sans bruit et désigne ta victime au MJ, avec les autres loups.',
       actionTypes: ['kill'],
       targets: (s) => alivePlayers(s).filter((p) => !isWolf(p)).map((p) => p.id),
       resolve: (_s, a, ctx) => ctx.markForDeath(a.targetId!, 'wolves'),

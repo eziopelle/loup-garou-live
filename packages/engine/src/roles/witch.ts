@@ -22,6 +22,7 @@ export const witch: RoleDefinition = {
       act: 'witch',
       ret: 'witchReturn',
       input: 'mj',
+      instruction: () => 'Descends au salon sans bruit : le MJ te montre la victime des loups et note tes potions.',
       actionTypes: ['save', 'kill'],
       targets: (s, _actor, type) => {
         const witches = alivePlayersWithRole(s, 'witch');

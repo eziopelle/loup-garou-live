@@ -1,5 +1,5 @@
 import type { RoleDefinition } from '../definitions.js';
-import { alivePlayersWithRole } from '../helpers.js';
+import { alivePlayersWithRole, player, roomOf } from '../helpers.js';
 
 export const sister: RoleDefinition = {
   id: 'sister',
@@ -21,6 +21,12 @@ export const sister: RoleDefinition = {
       },
       act: 'sisters',
       input: 'none',
+      instruction: (s, actor) => {
+        const other = alivePlayersWithRole(s, 'sister').find((id) => id !== actor);
+        if (!other) return 'Reste dans ta pièce.';
+        const p = player(s, other);
+        return `Tu peux retrouver ta sœur ${p.pseudo} (${roomOf(s, p.roomId!)?.name ?? ''}) pour vous concerter.`;
+      },
     },
   ],
 };

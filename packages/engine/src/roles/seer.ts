@@ -17,6 +17,7 @@ export const seer: RoleDefinition = {
       actors: (s) => alivePlayersWithRole(s, 'seer'),
       act: 'seer',
       input: 'player',
+      instruction: () => 'Choisis la pièce où tu vas, puis rends-y visite sans bruit.',
       actionTypes: ['visit'],
       // Le choix est définitif, mais l'étape dure jusqu'au timer : elle doit avoir le temps d'y aller.
       endsWhen: 'deadline',

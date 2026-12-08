@@ -219,4 +219,56 @@ describe('Lobby (M2)', () => {
     expect(srv.host.exists()).toBe(false);
     expect(srv.store.players.size).toBe(0);
   });
+
+  it('une nuit complète : chaque téléphone ne reçoit que ce qui le concerne', () => {
+    const { srv, mj } = setup();
+    const phones = joinPlayers(srv, 6);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(6), roleCounts: { werewolf: 2, seer: 1, witch: 1, villager: 2 } } } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    const st = () => mj.lastView().state;
+    const roleOf = (id: string) => st().playersById[id].roleId as string;
+    const advance = () => {
+      srv.now = srv.alarm!;
+      srv.host.onAlarm();
+    };
+    advance(); // fin du lancement
+    expect(st().step.defId).toBe('seer.visit');
+    const seer = phones.find((p) => roleOf(p.id) === 'seer')!;
+    const sv = seer.sock.lastView();
+    expect(sv.myStep.targets.visit).toHaveLength(5);
+    expect(sv.myStep.targets.visit[0].occupant).toBeTruthy();
+    seer.sock.msg({ t: 'cmd', cmd: { type: 'player.action', actionType: 'visit', targetId: sv.myStep.targets.visit[0].id } });
+    expect(mj.lastView().map[seer.id]).toBe(sv.myStep.targets.visit[0].id);
+    advance();
+    expect(st().step.defId).toBe('wolves.kill');
+    const victim = phones.find((p) => roleOf(p.id) === 'villager')!;
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.action', actionType: 'kill', targetId: victim.id } });
+    advance(); // retour des loups
+    expect(st().step.defId).toBe('witch.potions');
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.action', actionType: 'done' } });
+    advance(); // retour de la Sorcière
+    expect(st().phase).toBe('dawn');
+
+    for (const p of phones) {
+      const role = roleOf(p.id);
+      const signals = p.sock.inbox.filter((m) => m.t === 'signal') as any[];
+      const wakes = signals.filter((m) => m.type === 'wake').map((m) => m.payload.label);
+      const expected: Record<string, string[]> = {
+        seer: ['La Voyante choisit une pièce'],
+        werewolf: ['Les loups choisissent leur victime'],
+        witch: ['La Sorcière peut utiliser ses potions'],
+        villager: [],
+      };
+      expect(wakes, role).toEqual(expected[role]);
+      // Jamais de signal réservé au MJ ni le rôle d'un autre
+      expect(signals.some((m) => ['map.move', 'night.marked', 'death.cause', 'step.detail', 'action'].includes(m.type))).toBe(false);
+      expect(signals.filter((m) => m.type === 'role.assigned')).toHaveLength(1);
+      for (const m of p.sock.inbox.filter((x) => x.t === 'view') as any[]) {
+        for (const q of m.view.players ?? []) {
+          if (q.id !== p.id && q.alive) expect(q.revealedRole).toBeUndefined();
+        }
+      }
+    }
+    expect(victim.sock.lastView().me.alive).toBe(false);
+  });
 });

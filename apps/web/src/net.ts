@@ -71,7 +71,8 @@ export function useGame<V = any>(code: string, role: Role) {
           setError({ code: 'BYE', message: msg.reason });
         } else if (msg.t === 'signal') {
           setSignals((s) => [...s.slice(-50), msg]);
-          if (msg.type === 'wake' && 'vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+          // Vibration sans son : réveil d'une étape ou rôle attribué.
+          if ((msg.type === 'wake' || msg.type === 'role.assigned') && 'vibrate' in navigator) navigator.vibrate([200, 100, 200]);
         }
       };
       ws.onclose = () => {

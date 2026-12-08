@@ -108,6 +108,11 @@ export interface PlayerView {
     key: string;
     label: string;
     input: 'mj' | 'player' | 'none';
+    /** Consigne pour l'acteur (où aller, quoi faire). */
+    instruction: string | null;
+    /** L'acteur doit descendre au salon. */
+    goToLobby: boolean;
+    sub: 'act' | 'return';
     actionTypes: string[];
     targetCount: number | 'any';
     targets: Record<string, TargetOption[]>;
@@ -150,7 +155,17 @@ export function playerView(engine: Engine, s: GameState, id: PlayerId): PlayerVi
         return { id: tid, kind: 'player', label: player(s, tid).pseudo };
       });
     }
-    myStep = { key: st.key, label: st.label, input: st.input, actionTypes: types, targetCount: def.targetCount ?? 1, targets };
+    myStep = {
+      key: st.key,
+      label: st.label,
+      input: st.input,
+      instruction: def.instruction?.(s, id, st.data) ?? null,
+      goToLobby: Boolean(def.livingInLobby),
+      sub: st.sub,
+      actionTypes: types,
+      targetCount: def.targetCount ?? 1,
+      targets,
+    };
   }
 
   const v = s.vote && s.step?.defId === 'vote' ? s.vote : null;

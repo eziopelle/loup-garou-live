@@ -1,6 +1,8 @@
 import type { EngineCtx, RoleDefinition, StepDefinition } from './definitions.js';
 import { DEFAULT_DURATIONS } from './durations.js';
-import { alivePlayers, allPlayers, bedrooms, player } from './helpers.js';
+import { alivePlayers, allPlayers, bedrooms, player, roomOf } from './helpers.js';
+
+const roomName = (s: GameState, id: PlayerId) => roomOf(s, player(s, id).roomId ?? '')?.name ?? 'ta chambre';
 import { createRegistry, type Registry } from './registry.js';
 import { ALL_ROLES } from './roles/index.js';
 import { nextRandom } from './rng.js';
@@ -51,6 +53,7 @@ function systemSteps(): StepDefinition[] {
       id: 'launch',
       label: 'Chacun rejoint sa pièce',
       phase: 'launch',
+      instruction: (s, actor) => `Rejoins ta pièce : ${roomName(s, actor)}. Garde le doigt appuyé sur l'écran pour relire ton rôle.`,
       actors: (s) => alivePlayers(s).map((p) => p.id),
       runsWithoutActors: true,
       act: 'launch',
@@ -103,6 +106,7 @@ function systemSteps(): StepDefinition[] {
       id: 'return',
       label: 'Retour aux chambres',
       phase: 'return',
+      instruction: (s, actor) => `Regagne ta pièce : ${roomName(s, actor)}.`,
       actors: (s) => alivePlayers(s).map((p) => p.id),
       runsWithoutActors: true,
       act: 'backToRooms',
