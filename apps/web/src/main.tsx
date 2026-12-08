@@ -7,6 +7,7 @@ import { Mj } from './pages/Mj';
 import { Plan } from './pages/Plan';
 import { Play } from './pages/Play';
 import { Spectators } from './pages/Spectators';
+import './fonts';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -20,6 +21,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/mj/:code" element={<Mj />} />
         <Route path="/plan/:code" element={<Plan />} />
         <Route path="/spectateurs/:code" element={<Spectators />} />
+        <Route path="/tv/:code" element={<Spectators />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

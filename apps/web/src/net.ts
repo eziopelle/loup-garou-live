@@ -74,7 +74,7 @@ export function useGame<V = any>(code: string, role: Role) {
               : [...j, { seq: msg.seq, type: msg.type, payload: msg.payload, at: msg.at, visibility: msg.visibility }],
           );
         // Vibration sans son : réveil d'une étape ou rôle attribué.
-        if ((msg.type === 'wake' || msg.type === 'role.assigned') && 'vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+        if ((msg.type === 'wake' || msg.type === 'role.assigned' || msg.type === 'cue') && 'vibrate' in navigator) navigator.vibrate([200, 100, 200]);
       }
     };
 

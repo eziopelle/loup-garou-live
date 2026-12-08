@@ -27,13 +27,16 @@ export const DURATION_LABELS: Record<DurationKey, string> = {
 };
 
 export const PHASE_LABELS: Record<string, string> = {
-  lobby: 'Préparation',
-  launch: 'Lancement',
-  night: 'Nuit',
-  dawn: 'Aube',
-  vote: 'Jour',
-  return: 'Retour aux chambres',
-  over: 'Partie terminée',
+  lobby: '🎲 Préparation',
+  launch: '🚪 Lancement',
+  night: '🌙 Nuit',
+  dawn: '🌅 Aube',
+  vote: '☀️ Jour',
+  tie: '⚖️ Égalité',
+  reveal: '🎭 Révélation',
+  reaction: '⚡ Réaction',
+  return: '🛏️ Retour aux chambres',
+  over: '🏁 Partie terminée',
 };
 
 export const ACTION_LABELS: Record<string, string> = {

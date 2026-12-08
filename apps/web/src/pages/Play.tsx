@@ -1,11 +1,15 @@
 import type { PlayerView, SpectatorView, TargetOption } from '@lg/engine';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { Logo, Signature } from '../brand';
+import { DawnWaiting, DeathReveal, deathsOfDawn } from '../cinema';
 import { DayAnnouncements, GameOver } from '../components';
+import { HouseMap } from '../housemap';
+import { InstallHint } from '../install';
 import { PHASE_LABELS, actionLabel, roleName } from '../labels';
 import { fmt, useCountdown, useGame } from '../net';
+import { FlipCard, roleEmoji } from '../roles';
 import { useWakeLock } from '../wakelock';
-import { InstallHint } from '../install';
 
 type View = PlayerView & { spectators?: SpectatorView };
 
@@ -27,9 +31,12 @@ export function Play() {
 
   return (
     <main>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span><span className={`dot ${game.connected ? '' : 'off'}`} />{v.me.pseudo}</span>
-        <span className="badge">{PHASE_LABELS[v.phase] ?? v.phase}{v.timer.paused ? ' · pause' : ''}</span>
+      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+        <span className="row" style={{ gap: 8 }}>
+          <Logo size={30} />
+          <strong><span className={`dot ${game.connected ? '' : 'off'}`} />{v.me.pseudo}</strong>
+        </span>
+        <span className="badge">{PHASE_LABELS[v.phase] ?? v.phase}{v.timer.paused ? ' · ⏸ pause' : ''}</span>
       </div>
       {v.status === 'lobby' ? (
         <Lobby v={v} leave={() => game.cmd({ type: 'player.leave' })} />
@@ -41,7 +48,8 @@ export function Play() {
             <GameOver winner={v.winner} players={v.players} />
           ) : (
             <>
-              {['dawn', 'vote'].includes(v.phase) && <DayAnnouncements announcements={v.announcements} players={v.players} />}
+              <DawnOrDay v={v} />
+              {v.phase === 'launch' && <RolePanel v={v} />}
               {!v.me.alive && !v.myStep ? (
                 <Dead v={v} cmd={game.cmd} />
               ) : v.myStep ? (
@@ -53,9 +61,10 @@ export function Play() {
               )}
             </>
           )}
-          <RolePanel v={v} />
+          {v.phase !== 'launch' && <RolePanel v={v} />}
         </>
       )}
+      <Signature />
     </main>
   );
 }
@@ -86,8 +95,44 @@ function Neutral({ v }: { v: View }) {
   const night = v.phase === 'night' || v.phase === 'launch' || v.phase === 'return';
   return (
     <div className="card" style={{ textAlign: 'center' }}>
-      <p style={{ fontSize: '1.2rem' }}>{night ? '🌙 Reste dans ta pièce, en silence.' : '☀️ Rendez-vous au salon.'}</p>
-      {v.step && <p className="muted">{v.step.label}</p>}
+      <span style={{ fontSize: '2.4rem' }}>{night ? '🌙' : '☀️'}</span>
+      <p style={{ fontSize: '1.15rem', fontWeight: 700, margin: '4px 0' }}>{night ? 'Reste dans ta pièce, en silence 🤫' : 'Rendez-vous au salon 🛋️'}</p>
+      {v.step && <p className="muted" style={{ margin: '0 0 10px' }}>{v.step.label}</p>}
+      <PlayerMap v={v} title="🗺️ La maison" />
+    </div>
+  );
+}
+
+/** Aube : attente du MJ, puis animation des morts ; sinon les annonces du jour. */
+function DawnOrDay({ v }: { v: View }) {
+  if (v.phase === 'dawn' && v.dawnHeld) return <DawnWaiting compact />;
+  if (v.phase === 'dawn' && v.cue?.kind === 'dawn.reveal') {
+    const { deaths, growl } = deathsOfDawn(v.announcements, v.players);
+    return <DeathReveal key={v.cue.seq} seq={v.cue.seq} deaths={deaths} growl={growl} compact />;
+  }
+  if (['dawn', 'vote'].includes(v.phase)) return <DayAnnouncements announcements={v.announcements} players={v.players} />;
+  return null;
+}
+
+/**
+ * La carte de la maison vue par un joueur : on voit quelles pièces sont occupées (🙂), vides (💤) ou
+ * celles d'un mort (🪦), jamais qui s'y trouve ni où est la Voyante.
+ */
+function PlayerMap({ v, title }: { v: View; title: string }) {
+  const [sel, setSel] = useState<string | null>(null);
+  const players = v.players.map((p) => ({ id: p.id, pseudo: p.pseudo, photoUrl: p.photoUrl, alive: p.alive, roomId: p.roomId }));
+  const room = v.rooms.find((r) => r.id === sel);
+  const occupied = room ? players.some((p) => p.alive && p.roomId === room.id) : false;
+  const grave = room ? players.some((p) => !p.alive && p.roomId === room.id) : false;
+  return (
+    <div style={{ textAlign: 'left' }}>
+      <h3 style={{ margin: '4px 0 8px', textAlign: 'center' }}>{title}</h3>
+      <HouseMap compact rooms={v.rooms} mode="player" players={players} myRoomId={v.me.roomId} selected={sel} onSelect={(id) => setSel(sel === id ? null : id)} />
+      <div className="mapinfo muted">
+        {room
+          ? `${room.id === v.me.roomId ? '📍 Ta pièce · ' : ''}${room.name} : ${occupied ? 'occupée 🙂' : grave ? 'vide, son occupant est mort 🪦' : 'vide 💤'}`
+          : 'Touche une pièce pour voir si elle est occupée.'}
+      </div>
     </div>
   );
 }
@@ -121,7 +166,10 @@ function MyStep({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
       <h2 style={{ marginTop: 0 }}>{st.sub === 'return' ? 'Retour' : st.label}</h2>
       {st.instruction && st.sub === 'act' && <p style={{ fontSize: '1.1rem' }}>{st.instruction}</p>}
       {st.sub === 'return' && <p style={{ fontSize: '1.1rem' }}>Regagne ta pièce sans bruit.</p>}
-      {st.goToLobby && st.sub === 'act' && <p className="badge">Salon</p>}
+      {st.goToLobby && st.sub === 'act' && <p className="badge">🛋️ Salon</p>}
+      {(stepId === 'launch' || stepId === 'return' || st.sub === 'return') && (
+        <PlayerMap v={v} title={`📍 Ta pièce : ${v.rooms.find((r) => r.id === v.me.roomId)?.name ?? ''}`} />
+      )}
       {st.input === 'player' && st.sub === 'act' && (
         types.length === 0 ? (
           <p className="muted">Choix enregistré.</p>
@@ -204,7 +252,19 @@ function Dead({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
   return (
     <div className="card">
       <h2 style={{ marginTop: 0 }}>👻 Tu es mort</h2>
-      <p>Rejoins le salon et suis la partie en silence.</p>
+      <p>Rejoins le salon et suis la partie en silence 🤫</p>
+      {sp && (
+        <HouseMap
+          compact
+          rooms={sp.rooms}
+          mode="spectator"
+          players={sp.players.map((p) => ({ id: p.id, pseudo: p.pseudo, photoUrl: p.photoUrl, alive: p.alive, roomId: p.locationId }))}
+          badge={(mp) => {
+            const p = sp.players.find((x) => x.id === mp.id);
+            return p ? `${roleEmoji(p.roleId)} ${roleName(p.roleId)}` : null;
+          }}
+        />
+      )}
       {sp && v.phase === 'vote' && (
         <>
           <h2>Discussion des morts</h2>
@@ -227,50 +287,37 @@ function Dead({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
           </div>
         </>
       )}
-      {sp && (
-        <table>
-          <tbody>
-            {sp.players.map((p) => (
-              <tr key={p.id} style={{ opacity: p.alive ? 1 : 0.45 }}>
-                <td>{p.pseudo}</td>
-                <td>{roleName(p.roleId)}</td>
-                <td className="muted">{sp.rooms.find((r) => r.id === p.locationId)?.name ?? ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
     </div>
   );
 }
 
-/** Rôle visible seulement par appui long, au cas où quelqu'un regarde par-dessus l'épaule. */
+/**
+ * Rôle caché : on voit le dos de la carte ; tant que le doigt reste appuyé, elle se retourne et montre
+ * l'illustration du rôle avec son explication. Au cas où quelqu'un regarde par-dessus l'épaule.
+ */
 function RolePanel({ v }: { v: View }) {
   const [shown, setShown] = useState(false);
   const room = v.rooms.find((r) => r.id === v.me.roomId);
+  const role = v.me.role;
+  if (!role) return null;
+  const extra = (
+    <>
+      {room && <div>📍 Ta pièce : {room.name}</div>}
+      {v.me.lover && <div>💘 Amoureux de {v.me.lover.pseudo} ({v.rooms.find((r) => r.id === v.me.lover!.roomId)?.name})</div>}
+      {v.me.sisters.map((s) => <div key={s.id}>👯‍♀️ Ta sœur : {s.pseudo} ({v.rooms.find((r) => r.id === s.roomId)?.name})</div>)}
+    </>
+  );
   return (
-    <div
-      className="reveal"
-      style={{ marginTop: 16, textAlign: 'center', userSelect: 'none' }}
-      onPointerDown={() => setShown(true)}
-      onPointerUp={() => setShown(false)}
-      onPointerLeave={() => setShown(false)}
-      onPointerCancel={() => setShown(false)}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {shown && v.me.role ? (
-        <>
-          <h2 style={{ marginTop: 0 }}>{v.me.role.name}</h2>
-          <p>{v.me.role.description}</p>
-          {room && <p>Ta pièce : <strong>{room.name}</strong></p>}
-          {v.me.lover && <p>💘 Amoureux de <strong>{v.me.lover.pseudo}</strong> ({v.rooms.find((r) => r.id === v.me.lover!.roomId)?.name})</p>}
-          {v.me.sisters.map((s) => (
-            <p key={s.id}>Ta sœur : <strong>{s.pseudo}</strong> ({v.rooms.find((r) => r.id === s.roomId)?.name})</p>
-          ))}
-        </>
-      ) : (
-        <p className="muted">Garde le doigt appuyé ici pour voir ton rôle</p>
-      )}
+    <div className="cardwrap">
+      <FlipCard
+        roleId={role.id}
+        name={role.name}
+        description={role.description}
+        shown={shown}
+        extra={extra}
+        onPress={{ down: () => setShown(true), up: () => setShown(false) }}
+      />
+      <div className="holdhint">👆 <b>Maintiens ton doigt</b> sur la carte pour découvrir ton rôle</div>
     </div>
   );
 }

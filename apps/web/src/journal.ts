@@ -147,6 +147,9 @@ export function journalLines(events: GameEvent[], s: GameState): JournalLine[] {
       case 'maid.took':
         text = `${name(p.playerId)} (Servante) prend le rôle de ${name(p.eliminatedId)}`;
         break;
+      case 'cue':
+        text = p.kind === 'dawn.reveal' ? '🎬 Le MJ lance la révélation de la nuit' : '🎬 Le MJ lance l’animation d’arrivée';
+        break;
       case 'bear.growl':
         text = '🐻 Le MJ grogne';
         break;

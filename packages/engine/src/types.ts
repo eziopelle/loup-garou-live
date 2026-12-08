@@ -184,12 +184,27 @@ export interface GameState {
   voteRestriction: { day: number; voters: PlayerId[] } | null;
   /** Où se trouve chaque joueur hors de sa chambre (déplacement de la Voyante). MJ et spectateurs seulement. */
   locations: Record<PlayerId, RoomId>;
-  flags: { villagePowersLost: boolean };
+  flags: {
+    villagePowersLost: boolean;
+    /** Aube retenue : les morts de la nuit ne sont annoncés qu'au signal du MJ (animation de suspense). */
+    dawnHold: boolean;
+  };
+  /** Dernière animation lancée par le MJ ; ne vaut que tant que l'étape `stepKey` est en cours. */
+  cue: Cue | null;
   rngState: number;
   stepSeq: number;
   eventSeq: number;
   /** Derniers événements seulement (voir LOG_WINDOW) ; le journal complet est dans les `events` renvoyés. */
   log: GameEvent[];
+}
+
+export type CueKind = 'dawn.reveal' | 'arrive';
+export interface Cue {
+  kind: CueKind;
+  stepKey: string;
+  /** Numéro d'événement : relancer la même animation change ce numéro. */
+  seq: number;
+  at: number;
 }
 
 export type Command =
@@ -207,7 +222,8 @@ export type Command =
   | { type: 'mj.tieBreak'; mode: 'decide'; playerId: PlayerId }
   | { type: 'mj.control'; op: 'pause' | 'resume' | 'skipStep' }
   | { type: 'mj.control'; op: 'addTime'; seconds: number }
-  | { type: 'mj.override'; op: 'kill' | 'revive'; playerId: PlayerId };
+  | { type: 'mj.override'; op: 'kill' | 'revive'; playerId: PlayerId }
+  | { type: 'mj.cue'; kind: CueKind };
 
 export type ErrorCode =
   | 'NOT_IN_LOBBY'

@@ -1,0 +1,4 @@
+Dépose ici l'illustration de chaque rôle : <id>.jpg (ou .png / .webp).
+Exemples : loup.jpg, voyante.jpg, sorciere.jpg ...
+Le dos de la carte se dépose dans ../card-back.jpg (ou .png / .webp).
+Sans image, l'app affiche une illustration générée.

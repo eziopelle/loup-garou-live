@@ -10,6 +10,9 @@
     "test": "echo \"(pas de tests web avant M3)\""
   },
   "dependencies": {
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/montserrat-alternates": "^5.3.1",
+    "@fontsource/montserrat-subrayada": "^5.3.1",
     "@lg/engine": "workspace:*",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

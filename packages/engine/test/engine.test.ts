@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, planView, playerView } from '../src/index.js';
+import { createGame, planView, playerView, spectatorView } from '../src/index.js';
 import { Game, engine, rooms } from './helpers.js';
 
 const BASIC = { werewolf: 2, seer: 1, witch: 1, villager: 2 };
@@ -371,5 +371,90 @@ describe('Discussion des morts', () => {
     expect(g.err({ type: 'dead.chat', playerId: w, text: 'je suis vivant' })).toBe('NOT_DEAD');
     const r = g.ok({ type: 'dead.chat', playerId: v, text: 'coucou' });
     expect(r.events.find((e) => e.type === 'dead.chat')!.visibility).toEqual({ to: 'spectators' });
+  });
+});
+
+describe('Mise en scène du MJ', () => {
+  /** Nuit où les loups tuent un villageois, jusqu'à l'aube. */
+  function dawnWithVictim() {
+    const g = Game.started(6, BASIC);
+    const victim = g.others(...g.withRole('werewolf'), g.one('witch'), g.one('seer'))[0]!;
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: victim });
+    g.until('dawn');
+    return { g, victim };
+  }
+
+  it('à l’aube, les morts restent cachés partout tant que le MJ n’a pas lancé l’annonce', () => {
+    const { g, victim } = dawnWithVictim();
+    expect(g.state.flags.dawnHold).toBe(true);
+    const plan = planView(g.state);
+    expect(plan.dawnHeld).toBe(true);
+    const p = plan.players.find((x) => x.id === victim)!;
+    expect(p.alive).toBe(true);
+    expect(p.revealedRole).toBeUndefined();
+    expect(plan.announcements.some((a) => a.type === 'death')).toBe(false);
+    expect(plan.announcements.find((a) => a.type === 'dawn')!.payload.deaths).toEqual([]);
+    // Le téléphone de la victime ne dit pas encore « tu es mort ».
+    expect(playerView(engine, g.state, victim).me.alive).toBe(true);
+    // Le MJ, lui, voit tout.
+    expect(g.state.playersById[victim]!.alive).toBe(false);
+  });
+
+  it('mj.cue révèle les morts, déclenche l’animation et laisse 40 s avant le vote', () => {
+    const { g, victim } = dawnWithVictim();
+    g.wait(50_000);
+    g.ok({ type: 'mj.cue', kind: 'dawn.reveal' });
+    expect(g.state.flags.dawnHold).toBe(false);
+    expect(g.state.deadline! - g.now).toBeGreaterThanOrEqual(40_000);
+    const plan = planView(g.state);
+    expect(plan.cue?.kind).toBe('dawn.reveal');
+    expect(plan.players.find((x) => x.id === victim)!.alive).toBe(false);
+    expect(plan.announcements.some((a) => a.type === 'death' && a.payload.playerId === victim)).toBe(true);
+    // Le MJ peut rejouer l'animation : le numéro change, donc les écrans la relancent.
+    const first = g.state.cue!.seq;
+    g.ok({ type: 'mj.cue', kind: 'dawn.reveal' });
+    expect(g.state.cue!.seq).toBeGreaterThan(first);
+    g.until('vote');
+    expect(g.err({ type: 'mj.cue', kind: 'dawn.reveal' })).toBe('INVALID_ACTION'); // plus d'aube
+  });
+
+  it('si le MJ oublie, le vote démarre et les morts sont annoncés quand même', () => {
+    const { g, victim } = dawnWithVictim();
+    g.until('vote');
+    const plan = planView(g.state);
+    expect(plan.dawnHeld).toBe(false);
+    expect(plan.cue).toBeNull();
+    expect(plan.players.find((x) => x.id === victim)!.alive).toBe(false);
+  });
+
+  it('animation d’arrivée : seulement dans une étape où des vivants descendent au salon', () => {
+    const g = Game.started(6, BASIC);
+    g.until('seer.visit');
+    expect(g.err({ type: 'mj.cue', kind: 'arrive' })).toBe('INVALID_ACTION');
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.cue', kind: 'arrive' });
+    const spec = spectatorView(engine, g.state);
+    expect(spec.salon?.defId).toBe('wolves.kill');
+    expect(spec.salon?.cue?.kind).toBe('arrive');
+    expect(spec.salon?.targets.kill!.length).toBeGreaterThan(0);
+    // L'animation s'éteint avec l'étape.
+    g.until('witch.potions');
+    expect(spectatorView(engine, g.state).salon?.cue).toBeNull();
+  });
+
+  it('l’écran du salon donne à la Sorcière la victime et ses potions', () => {
+    const g = Game.started(6, BASIC);
+    const victim = g.others(...g.withRole('werewolf'), g.one('witch'))[0]!;
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: victim });
+    g.until('witch.potions');
+    const salon = spectatorView(engine, g.state).salon!;
+    expect(salon.victims.map((v) => v.id)).toEqual([victim]);
+    expect(salon.actorStates[g.one('witch')]).toEqual({});
+    g.ok({ type: 'mj.action', actionType: 'save', targetId: victim });
+    expect(spectatorView(engine, g.state).salon!.actions).toEqual([{ type: 'save', targetId: victim }]);
+    // Rien de tout cela n'est dans le plan public.
+    expect(JSON.stringify(planView(g.state))).not.toContain('actorStates');
   });
 });
