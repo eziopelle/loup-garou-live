@@ -8,6 +8,7 @@
     "sim": "pnpm --filter @lg/engine sim",
     "dev:server": "pnpm --filter @lg/web build && pnpm --filter @lg/server dev",
     "dev:web": "pnpm --filter @lg/web dev",
-    "deploy": "pnpm --filter @lg/server deploy"
+    "deploy": "pnpm --filter @lg/server run deploy",
+    "deploy:check": "pnpm --filter @lg/server run deploy:check"
   }
 }

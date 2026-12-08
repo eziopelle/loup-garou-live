@@ -1,10 +1,11 @@
-import { DURATION_KEYS, type DurationKey, type MjView, type Room } from '@lg/engine';
+import { DURATION_KEYS, type DurationKey, type GameEvent, type MjView, type Room } from '@lg/engine';
 import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { DURATION_LABELS, PHASE_LABELS, ROLES, actionLabel, roleName } from '../labels';
 import { fmt, tokens, useCountdown, useGame } from '../net';
 import { winnerText } from '../components';
+import { clock, journalLines, journalText } from '../journal';
 
 export function Mj() {
   const code = useParams().code!.toUpperCase();
@@ -32,7 +33,7 @@ export function Mj() {
         <a className="button secondary" href={`/spectateurs/${code}`} target="_blank" rel="noreferrer">Ouvrir la vue spectateurs</a>
       </div>
       {game.error && <div className="error">{game.error.message}</div>}
-      {s.status === 'lobby' ? <Lobby v={v} code={code} cmd={game.cmd} /> : <Running v={v} cmd={game.cmd} />}
+      {s.status === 'lobby' ? <Lobby v={v} code={code} cmd={game.cmd} /> : <Running v={v} cmd={game.cmd} journal={game.journal} code={code} />}
     </main>
   );
 }
@@ -165,24 +166,43 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
   );
 }
 
-function Running({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
+function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => void; journal: GameEvent[]; code: string }) {
   const s = v.state;
-  const left = useCountdown(s.deadline, s.pausedRemaining !== null, s.pausedRemaining);
+  const paused = s.pausedRemaining !== null;
+  const left = useCountdown(s.deadline, paused, s.pausedRemaining);
   const roomName = (id: string | null) => s.config.rooms.find((r) => r.id === id)?.name ?? '—';
+  const running = s.status === 'running';
+  const override = (op: 'kill' | 'revive', id: string) => {
+    const pseudo = s.playersById[id]!.pseudo;
+    const question = op === 'kill' ? `Tuer ${pseudo} ? Sa mort et son rôle seront annoncés à tous.` : `Ressusciter ${pseudo} ? À utiliser pour corriger une erreur : l’annonce de sa mort disparaît et son rôle redevient secret.`;
+    if (confirm(question)) cmd({ type: 'mj.override', op, playerId: id });
+  };
   return (
     <>
-      <div className="card">
+      <div className={`card ${paused ? 'paused' : ''}`}>
+        {paused && <p className="pause-banner">⏸ Partie en pause : le temps est figé pour tout le monde</p>}
         <p className="timer">{fmt(left)}</p>
         <p>{s.step?.label ?? (s.status === 'over' ? winnerText(s.winner) : '')}{s.step?.sub === 'return' ? ' (retour)' : ''}</p>
-        {s.status === 'running' && (
+        {running && (
           <div className="row">
-            {s.pausedRemaining === null ? (
-              <button className="secondary" onClick={() => cmd({ type: 'mj.control', op: 'pause' })}>Pause</button>
+            {!paused ? (
+              <button className="secondary" onClick={() => cmd({ type: 'mj.control', op: 'pause' })}>⏸ Pause</button>
             ) : (
-              <button onClick={() => cmd({ type: 'mj.control', op: 'resume' })}>Reprendre</button>
+              <button onClick={() => cmd({ type: 'mj.control', op: 'resume' })}>▶ Reprendre</button>
             )}
-            <button className="secondary" onClick={() => cmd({ type: 'mj.control', op: 'addTime', seconds: 30 })}>+30 s</button>
-            <button className="secondary" onClick={() => cmd({ type: 'mj.control', op: 'skipStep' })}>Passer l’étape</button>
+            {[30, 60, 120].map((sec) => (
+              <button key={sec} className="secondary" onClick={() => cmd({ type: 'mj.control', op: 'addTime', seconds: sec })}>
+                +{sec < 60 ? `${sec} s` : `${sec / 60} min`}
+              </button>
+            ))}
+            <button
+              className="secondary"
+              disabled={paused || !s.step}
+              title={paused ? 'Reprends la partie avant de passer une étape' : undefined}
+              onClick={() => confirm(`Passer « ${s.step?.label} »${s.step?.sub === 'act' && s.step.returnDuration ? ' (le retour commence)' : ''} ?`) && cmd({ type: 'mj.control', op: 'skipStep' })}
+            >
+              ⏭ Passer l’étape
+            </button>
           </div>
         )}
       </div>
@@ -191,7 +211,7 @@ function Running({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
       {s.step && s.status === 'running' && !['vote', 'tie'].includes(s.step.defId) && <StepPanel v={v} cmd={cmd} />}
       <h2>Carte des lieux</h2>
       <table>
-        <thead><tr><th>Joueur</th><th>Rôle</th><th>Chambre</th><th>Où</th><th /></tr></thead>
+        <thead><tr><th>Joueur</th><th>Rôle</th><th>Chambre</th><th>Où</th><th>État</th>{running && <th />}</tr></thead>
         <tbody>
           {s.players.map((id) => {
             const p = s.playersById[id]!;
@@ -201,12 +221,60 @@ function Running({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
                 <td>{roleName(p.roleId)}</td>
                 <td>{roomName(p.roomId)}</td>
                 <td>{roomName(v.map[id] ?? null)}</td>
-                <td>{p.alive ? '' : 'mort'}</td>
+                <td>{p.alive ? 'vivant' : 'mort'}</td>
+                {running && (
+                  <td>
+                    {p.alive ? (
+                      <button className="secondary small danger" onClick={() => override('kill', id)}>Tuer</button>
+                    ) : (
+                      <button className="secondary small" onClick={() => override('revive', id)}>Ressusciter</button>
+                    )}
+                  </td>
+                )}
               </tr>
             );
           })}
         </tbody>
       </table>
+      <Journal v={v} journal={journal} code={code} />
+    </>
+  );
+}
+
+/** Journal lisible de la partie : tout ce qui s'est passé, y compris les secrets (MJ seulement). */
+function Journal({ v, journal, code }: { v: MjView; journal: GameEvent[]; code: string }) {
+  const [all, setAll] = useState(false);
+  const lines = useMemo(() => journalLines(journal, v.state), [journal, v.state]);
+  const shown = all ? lines : lines.filter((l) => !l.detail);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 80) el.scrollTop = el.scrollHeight;
+  }, [shown.length]);
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([journalText(lines)], { type: 'text/plain;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `journal-${code}.txt` });
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <>
+      <div className="row" style={{ justifyContent: 'space-between', marginTop: 24 }}>
+        <h2 style={{ margin: 0 }}>Journal</h2>
+        <div className="row">
+          <label className="inline"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Détails (connexions, votes un par un…)</label>
+          <button className="secondary small" onClick={download}>Télécharger</button>
+        </div>
+      </div>
+      <div className="journal card" ref={box}>
+        {shown.length === 0 && <p className="muted">Rien pour l’instant.</p>}
+        {shown.map((l) => (
+          <div key={l.seq} className={`jl ${l.audience}`}>
+            <span className="muted">{clock(l.at)}</span> {l.text}
+            {l.audience !== 'public' && <span className="badge">{l.audience === 'mj' ? 'MJ' : l.audience === 'players' ? 'privé' : 'morts'}</span>}
+          </div>
+        ))}
+      </div>
     </>
   );
 }

@@ -319,3 +319,88 @@ describe('Lobby (M2)', () => {
     }
   });
 });
+
+describe('Plan et pouvoirs du MJ (M5)', () => {
+  function started() {
+    const { srv, mj, mjToken } = setup();
+    const phones = joinPlayers(srv, 6);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(6), roleCounts: { werewolf: 2, seer: 1, witch: 1, villager: 2 } } } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    const advance = () => {
+      srv.now = srv.alarm!;
+      srv.host.onAlarm();
+    };
+    return { srv, mj, mjToken, phones, advance };
+  }
+
+  it('le MJ reçoit le journal complet à la connexion, même après un redémarrage', () => {
+    const { srv, mjToken, advance } = started();
+    for (let i = 0; i < 40 && srv.store.events().length <= 130; i++) advance();
+    const total = srv.store.events().length;
+    expect(total).toBeGreaterThan(120); // plus que la fenêtre gardée dans l'état
+    srv.restart();
+    const mj2 = srv.connect();
+    mj2.msg({ t: 'hello', role: 'mj', token: mjToken });
+    const journal = mj2.inbox.find((m) => m.t === 'journal') as Extract<ServerMessage, { t: 'journal' }>;
+    expect(journal.events).toHaveLength(total);
+    expect(journal.events.map((e) => e.seq)).toEqual([...journal.events.map((e) => e.seq)].sort((a, b) => a - b));
+  });
+
+  it('le journal et les signaux du MJ ne partent jamais vers le plan ni les joueurs', () => {
+    const { srv, phones, advance } = started();
+    const plan = srv.connect();
+    plan.msg({ t: 'hello', role: 'plan' });
+    advance();
+    expect(plan.inbox.some((m) => m.t === 'journal')).toBe(false);
+    expect(phones.some((p) => p.sock.inbox.some((m) => m.t === 'journal'))).toBe(false);
+    const secret = ['step.detail', 'map.move', 'mj.override', 'death.cause', 'action', 'vote.cast'];
+    expect(plan.inbox.some((m) => m.t === 'signal' && secret.includes(m.type))).toBe(false);
+  });
+
+  it('pause, ajout de temps, passer, tuer et ressusciter depuis l’écran du MJ ; le plan suit', () => {
+    const { srv, mj, phones, advance } = started();
+    const plan = srv.connect();
+    plan.msg({ t: 'hello', role: 'plan' });
+    advance(); // Voyante
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.control', op: 'pause' } });
+    expect(plan.lastView().timer.paused).toBe(true);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.control', op: 'addTime', seconds: 60 } });
+    const remaining = plan.lastView().timer.remaining;
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.control', op: 'resume' } });
+    expect(plan.lastView().timer.deadline - srv.now).toBe(remaining);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.control', op: 'skipStep' } });
+    expect(mj.lastView().state.step.defId).toBe('wolves.kill');
+
+    const victim = phones.find((p) => mj.lastView().state.playersById[p.id].roleId === 'villager')!;
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.override', op: 'kill', playerId: victim.id } });
+    const onPlan = () => plan.lastView().players.find((p: { id: string }) => p.id === victim.id);
+    expect(onPlan().alive).toBe(false);
+    expect(onPlan().revealedRole).toBe('villager');
+    expect(victim.sock.lastView().me.alive).toBe(false);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.override', op: 'revive', playerId: victim.id } });
+    expect(onPlan().alive).toBe(true);
+    expect(victim.sock.lastView().me.alive).toBe(true);
+    expect(srv.store.events().filter((e) => e.type === 'mj.override')).toHaveLength(2);
+    // Un joueur ne peut pas utiliser les pouvoirs du MJ.
+    victim.sock.msg({ t: 'cmd', cmd: { type: 'mj.control', op: 'pause' } });
+    expect(victim.sock.lastError()!.code).toBe('FORBIDDEN');
+  });
+});
+
+describe('Mise en production (M6)', () => {
+  it('après un redémarrage, la partie avance dès qu’un écran se reconnecte, même sans alarme', () => {
+    const { srv, mj, mjToken } = setup();
+    joinPlayers(srv, 6);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(6), roleCounts: { werewolf: 2, seer: 1, witch: 1, villager: 2 } } } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    const deadline = mj.lastView().state.deadline;
+    srv.restart();
+    srv.now = deadline + 5_000; // l'alarme n'a pas sonné
+    const mj2 = srv.connect();
+    mj2.msg({ t: 'hello', role: 'mj', token: mjToken });
+    const st = mj2.lastView().state;
+    expect(st.step.defId).toBe('seer.visit');
+    // La nouvelle étape démarre à l'heure prévue (deadline absolue), pas à l'heure de reconnexion.
+    expect(st.deadline).toBe(deadline + st.config.durations.seer * 1000);
+  });
+});

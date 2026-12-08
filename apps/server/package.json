@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "pnpm --filter @lg/web build && wrangler deploy",
+    "deploy:check": "pnpm --filter @lg/web build && wrangler deploy --dry-run",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p ."
   },

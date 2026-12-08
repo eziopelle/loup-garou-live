@@ -91,6 +91,7 @@ export class GameHost {
       return this.send(sock, { t: 'error', code: 'BAD_MESSAGE', message: 'Message illisible' });
     }
     if (!this.exists()) return this.send(sock, { t: 'error', code: 'NO_GAME', message: 'Partie introuvable' });
+    this.catchUp();
     switch (msg.t) {
       case 'hello':
         return this.hello(sock, msg);
@@ -111,6 +112,9 @@ export class GameHost {
         return this.send(sock, { t: 'error', code: 'BAD_TOKEN', message: 'Jeton du MJ invalide' });
       sock.setIdentity({ kind: msg.role });
       this.send(sock, { t: 'welcome', role: msg.role, code });
+      if (msg.role === 'mj') {
+        this.send(sock, { t: 'journal', events: store.events() });
+      }
       return this.sendView(sock);
     }
     if (msg.role === 'plan') {
@@ -208,6 +212,16 @@ export class GameHost {
     this.commit(engine.tick(this.state(), now));
   }
 
+  /**
+   * Filet de sécurité : si un timer est échu (alarme perdue ou retardée après un redémarrage),
+   * la partie avance dès qu'un écran se manifeste, sans attendre l'alarme.
+   */
+  private catchUp() {
+    const s = this.state();
+    if (s.status === 'running' && s.deadline !== null && s.pausedRemaining === null && this.env.now() >= s.deadline)
+      this.commit(engine.tick(s, this.env.now()));
+  }
+
   // --- Application et diffusion -------------------------------------------
 
   private apply(cmd: Command, sock?: Socket, onSuccess?: () => void): boolean {
@@ -245,11 +259,13 @@ export class GameHost {
   private dispatchSignals(events: GameEvent[]) {
     const s = this.state();
     for (const e of events) {
-      const msg: ServerMessage = { t: 'signal', type: e.type, payload: e.payload, at: e.at };
+      const msg: ServerMessage = { t: 'signal', seq: e.seq, type: e.type, payload: e.payload, at: e.at };
+      // Le MJ reçoit aussi la visibilité : son journal dit à qui chaque information est allée.
+      const forMj: ServerMessage = { ...msg, visibility: e.visibility };
       for (const sock of this.env.sockets()) {
         const id = sock.identity();
         if (!id || !this.canSee(s, id, e)) continue;
-        this.send(sock, msg);
+        this.send(sock, id.kind === 'mj' ? forMj : msg);
       }
     }
   }

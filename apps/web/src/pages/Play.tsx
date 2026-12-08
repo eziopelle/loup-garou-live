@@ -5,6 +5,7 @@ import { DayAnnouncements, GameOver } from '../components';
 import { PHASE_LABELS, actionLabel, roleName } from '../labels';
 import { fmt, useCountdown, useGame } from '../net';
 import { useWakeLock } from '../wakelock';
+import { InstallHint } from '../install';
 
 type View = PlayerView & { spectators?: SpectatorView };
 
@@ -64,6 +65,7 @@ function Lobby({ v, leave }: { v: View; leave: () => void }) {
     <>
       <h1>En attente du MJ…</h1>
       <p className="muted">{v.players.length} joueur(s) inscrit(s)</p>
+      <InstallHint />
       <div className="grid">
         {v.players.map((p) => (
           <div className="player" key={p.id}>

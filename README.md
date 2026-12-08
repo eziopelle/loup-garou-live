@@ -21,7 +21,9 @@ pnpm typecheck
 pnpm dev:server  # serveur Cloudflare local (wrangler) sur http://localhost:8787, PWA comprise
 pnpm dev:web     # en parallèle : PWA en rechargement à chaud sur http://localhost:5173
 E2E_URL=http://127.0.0.1:8787 pnpm --filter @lg/server test   # essai de bout en bout contre le serveur local
-pnpm deploy      # déploiement sur Cloudflare (offre gratuite) ; demande `wrangler login` la première fois
+pnpm run deploy:check  # vérifie que le déploiement passerait, sans rien envoyer
+pnpm run deploy        # déploiement sur Cloudflare (offre gratuite), voir DEPLOIEMENT.md
+                       # (« pnpm deploy » sans « run » lance une autre commande de pnpm)
 ```
 
 ## Écrans
@@ -29,8 +31,8 @@ pnpm deploy      # déploiement sur Cloudflare (offre gratuite) ; demande `wrang
 - `/` : accueil (rejoindre, ou créer une partie en tant que MJ)
 - `/join/:code` : code ou QR, pseudo, selfie compressé sur le téléphone
 - `/play/:code` : téléphone du joueur (reconnexion automatique par jeton)
-- `/mj/:code` : MJ (QR code, joueurs en direct, salles, composition, timers, lancement)
-- `/plan/:code` : plan public pour la TV
+- `/mj/:code` : MJ (QR code, joueurs en direct, salles, composition, timers, lancement ; en partie : pause, ajout de temps, passer une étape, tuer, ressusciter, journal lisible et téléchargeable)
+- `/plan/:code` : plan public pour la TV (QR code géant au lobby, pièces et occupants, morts au salon, timer, pause, plein écran)
 - `/spectateurs/:code` : vue spectateurs pour la TV, depuis l'ordinateur du MJ
 
 ## Le moteur en bref

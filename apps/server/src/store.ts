@@ -7,6 +7,8 @@ export interface Store {
   loadState(): GameState | null;
   saveState(state: GameState): void;
   appendEvents(events: GameEvent[]): void;
+  /** Journal complet de la partie, dans l'ordre. */
+  events(): GameEvent[];
   addPlayer(id: string, token: string, photo: string | null): void;
   removePlayer(id: string): void;
   playerByToken(token: string): string | null;
@@ -17,7 +19,7 @@ export interface Store {
 export class MemoryStore implements Store {
   meta = new Map<string, string>();
   state: GameState | null = null;
-  events: GameEvent[] = [];
+  log: GameEvent[] = [];
   players = new Map<string, { token: string; photo: string | null }>();
   getMeta(k: string) {
     return this.meta.get(k) ?? null;
@@ -32,7 +34,10 @@ export class MemoryStore implements Store {
     this.state = structuredClone(s);
   }
   appendEvents(e: GameEvent[]) {
-    this.events.push(...e);
+    this.log.push(...structuredClone(e));
+  }
+  events() {
+    return structuredClone(this.log);
   }
   addPlayer(id: string, token: string, photo: string | null) {
     this.players.set(id, { token, photo });
@@ -50,7 +55,7 @@ export class MemoryStore implements Store {
   deleteAll() {
     this.meta.clear();
     this.state = null;
-    this.events = [];
+    this.log = [];
     this.players.clear();
   }
 }
@@ -89,6 +94,14 @@ export class SqlStore implements Store {
         JSON.stringify(e.visibility),
       );
     }
+  }
+  events() {
+    return this.sql
+      .exec<{ seq: number; type: string; payload: string; at: number; visibility: string }>(
+        'SELECT seq, type, payload, at, visibility FROM events ORDER BY seq',
+      )
+      .toArray()
+      .map((r) => ({ seq: r.seq, type: r.type, payload: JSON.parse(r.payload), at: r.at, visibility: JSON.parse(r.visibility) }));
   }
   addPlayer(id: string, token: string, photo: string | null) {
     this.sql.exec('INSERT INTO players (id, token, photo) VALUES (?, ?, ?)', id, token, photo);

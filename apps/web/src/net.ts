@@ -1,3 +1,4 @@
+import type { GameEvent } from '@lg/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type Role = 'player' | 'mj' | 'plan' | 'spectators';
@@ -41,51 +42,112 @@ export function useGame<V = any>(code: string, role: Role) {
   const [error, setError] = useState<ServerError | null>(null);
   const [connected, setConnected] = useState(false);
   const [signals, setSignals] = useState<{ type: string; payload: any; at: number }[]>([]);
+  /** MJ seulement : journal complet (reçu à la connexion, puis complété par les signaux). */
+  const [journal, setJournal] = useState<GameEvent[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
     let stop = false;
     let retry = 0;
+    let current: WebSocket | null = null;
+    let lastSeen = 0;
+    let connectTimer: ReturnType<typeof setTimeout> | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let ping: ReturnType<typeof setInterval> | undefined;
+
+    const onMessage = (msg: any) => {
+      if (msg.t === 'view') setView(msg.view);
+      else if (msg.t === 'journal') setJournal(msg.events);
+      else if (msg.t === 'welcome') {
+        setWelcome(msg);
+        if (msg.token) tokens.set('player', code, msg.token);
+      } else if (msg.t === 'error') setError({ code: msg.code, message: msg.message });
+      else if (msg.t === 'bye') {
+        tokens.clear('player', code);
+        setError({ code: 'BYE', message: msg.reason });
+      } else if (msg.t === 'signal') {
+        setSignals((s) => [...s.slice(-50), msg]);
+        if (msg.visibility)
+          setJournal((j) =>
+            j.length && j[j.length - 1]!.seq >= msg.seq
+              ? j
+              : [...j, { seq: msg.seq, type: msg.type, payload: msg.payload, at: msg.at, visibility: msg.visibility }],
+          );
+        // Vibration sans son : réveil d'une étape ou rôle attribué.
+        if ((msg.type === 'wake' || msg.type === 'role.assigned') && 'vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+      }
+    };
+
+    /** Abandonne une connexion (fermée, bloquée ou silencieuse) et en prépare une nouvelle. */
+    const drop = (ws: WebSocket, now = false) => {
+      if (current !== ws) return;
+      current = null;
+      clearTimeout(connectTimer);
+      clearInterval(ping);
+      ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+      try {
+        ws.close();
+      } catch {
+        // déjà fermée
+      }
+      setConnected(false);
+      if (stop) return;
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(open, now ? 0 : Math.min(10_000, 500 * 2 ** retry++));
+    };
+
     const open = () => {
+      if (stop || current) return;
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       const ws = new WebSocket(`${proto}://${location.host}/api/games/${code}/ws`);
+      current = ws;
       wsRef.current = ws;
+      // Une tentative peut rester bloquée sans jamais échouer (wifi entre deux pièces) : on abandonne après 8 s.
+      connectTimer = setTimeout(() => ws.readyState !== WebSocket.OPEN && drop(ws), 8_000);
       ws.onopen = () => {
+        clearTimeout(connectTimer);
         retry = 0;
+        lastSeen = Date.now();
         setConnected(true);
         const token = role === 'player' ? tokens.get('player', code) : role === 'plan' ? null : tokens.get('mj', code);
         ws.send(JSON.stringify({ t: 'hello', role, token: token ?? undefined }));
-        ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20_000);
+        // Connexion morte sans fermeture (téléphone sorti du wifi) : plus rien reçu depuis 45 s, on reconnecte.
+        ping = setInterval(() => {
+          if (Date.now() - lastSeen > 45_000) return drop(ws, true);
+          if (ws.readyState === WebSocket.OPEN) ws.send('ping');
+        }, 15_000);
       };
       ws.onmessage = (ev) => {
+        lastSeen = Date.now();
         if (ev.data === 'pong') return;
-        const msg = JSON.parse(ev.data);
-        if (msg.t === 'view') setView(msg.view);
-        else if (msg.t === 'welcome') {
-          setWelcome(msg);
-          if (msg.token) tokens.set('player', code, msg.token);
-        } else if (msg.t === 'error') setError({ code: msg.code, message: msg.message });
-        else if (msg.t === 'bye') {
-          tokens.clear('player', code);
-          setError({ code: 'BYE', message: msg.reason });
-        } else if (msg.t === 'signal') {
-          setSignals((s) => [...s.slice(-50), msg]);
-          // Vibration sans son : réveil d'une étape ou rôle attribué.
-          if ((msg.type === 'wake' || msg.type === 'role.assigned') && 'vibrate' in navigator) navigator.vibrate([200, 100, 200]);
-        }
+        onMessage(JSON.parse(ev.data));
       };
-      ws.onclose = () => {
-        clearInterval(ping);
-        setConnected(false);
-        if (!stop) setTimeout(open, Math.min(10_000, 500 * 2 ** retry++));
-      };
+      ws.onclose = () => drop(ws);
     };
+
+    // Retour du réseau ou de l'écran : on vérifie tout de suite la connexion.
+    const wake = () => {
+      if (stop || document.visibilityState === 'hidden') return;
+      if (current?.readyState === WebSocket.OPEN) {
+        if (Date.now() - lastSeen > 20_000) current.send('ping');
+        return;
+      }
+      retry = 0;
+      if (current) drop(current, true);
+      else {
+        clearTimeout(retryTimer);
+        open();
+      }
+    };
+    window.addEventListener('online', wake);
+    document.addEventListener('visibilitychange', wake);
     open();
     return () => {
       stop = true;
-      clearInterval(ping);
-      wsRef.current?.close();
+      window.removeEventListener('online', wake);
+      document.removeEventListener('visibilitychange', wake);
+      clearTimeout(retryTimer);
+      if (current) drop(current);
     };
   }, [code, role]);
 
@@ -97,7 +159,7 @@ export function useGame<V = any>(code: string, role: Role) {
   }, []);
   const cmd = useCallback((c: unknown) => send({ t: 'cmd', cmd: c }), [send]);
 
-  return { view, welcome, error, connected, signals, send, cmd, clearError: () => setError(null) };
+  return { view, welcome, error, connected, signals, journal, send, cmd, clearError: () => setError(null) };
 }
 
 /** Temps restant avant une deadline du serveur, rafraîchi chaque seconde. */

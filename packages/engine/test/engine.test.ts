@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame } from '../src/index.js';
+import { createGame, planView, playerView } from '../src/index.js';
 import { Game, engine, rooms } from './helpers.js';
 
 const BASIC = { werewolf: 2, seer: 1, witch: 1, villager: 2 };
@@ -252,6 +252,80 @@ describe('Pouvoirs du MJ', () => {
     g.ok({ type: 'mj.override', op: 'revive', playerId: v });
     expect(g.alive(v)).toBe(true);
     expect(g.state.log.filter((e) => e.type === 'mj.override')).toHaveLength(2);
+  });
+
+  it('passer une étape à saisie MJ lance le retour, puis l’étape suivante', () => {
+    const g = Game.started(6, BASIC);
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.control', op: 'skipStep' });
+    expect(g.stepId).toBe('wolves.kill');
+    expect(g.state.step!.sub).toBe('return');
+    g.ok({ type: 'mj.control', op: 'skipStep' });
+    expect(g.stepId).toBe('witch.potions');
+    expect(g.state.pendingDeaths).toHaveLength(0);
+  });
+
+  it('pause pendant le vote : les votes sont refusés, le timer reprend où il en était', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    g.wait(60_000);
+    g.ok({ type: 'mj.control', op: 'pause' });
+    const voter = g.state.vote!.voters[0]!;
+    expect(g.err({ type: 'player.vote', playerId: voter, targetId: g.state.vote!.voters[1]! })).toBe('PAUSED');
+    g.wait(3_600_000);
+    expect(g.stepId).toBe('vote');
+    g.ok({ type: 'mj.control', op: 'resume' });
+    expect(g.state.deadline! - g.now).toBe(240_000);
+  });
+
+  it('tuer le dernier loup donne la victoire au village immédiatement', () => {
+    const g = Game.started(6, { werewolf: 1, seer: 1, villager: 4 });
+    g.until('seer.visit');
+    g.ok({ type: 'mj.override', op: 'kill', playerId: g.one('werewolf') });
+    expect(g.state.status).toBe('over');
+    expect(g.state.winner).toBe('village');
+  });
+
+  it('tuer le Chasseur : il tire avant que la victoire soit vérifiée', () => {
+    const g = Game.started(6, { werewolf: 1, hunter: 1, villager: 4 });
+    g.until('vote');
+    const hunter = g.one('hunter');
+    g.ok({ type: 'mj.override', op: 'kill', playerId: hunter });
+    expect(g.state.status).toBe('running');
+    g.finishSub(); // fin du vote, sans voix
+    expect(g.stepId).toBe('hunter.shoot');
+    g.ok({ type: 'player.action', playerId: hunter, actionType: 'shoot', targetId: g.one('werewolf') });
+    expect(g.state.winner).toBe('village');
+  });
+
+  it('un joueur ressuscité retrouve le vote ; l’annonce est publique', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    const v = g.withRole('villager')[0]!;
+    g.ok({ type: 'mj.override', op: 'kill', playerId: v });
+    expect(g.err({ type: 'player.vote', playerId: v, targetId: null })).toBe('CANNOT_VOTE');
+    const r = g.ok({ type: 'mj.override', op: 'revive', playerId: v });
+    expect(r.events.find((e) => e.type === 'revive')!.visibility).toEqual({ to: 'all' });
+    g.ok({ type: 'player.vote', playerId: v, targetId: null });
+    expect(g.err({ type: 'mj.override', op: 'revive', playerId: v })).toBe('INVALID_TARGET');
+  });
+
+  it('après « Ressusciter », le rôle redevient secret et la mort n’est plus annoncée', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    const v = g.withRole('villager')[0]!;
+    g.ok({ type: 'mj.override', op: 'kill', playerId: v });
+    expect(planView(g.state).players.find((p) => p.id === v)!.revealedRole).toBe('villager');
+    g.ok({ type: 'mj.override', op: 'revive', playerId: v });
+    const plan = planView(g.state);
+    expect(plan.players.find((p) => p.id === v)!.revealedRole).toBeUndefined();
+    expect(plan.announcements.some((a) => a.type === 'death' && a.payload.playerId === v)).toBe(false);
+    expect(JSON.stringify(plan)).not.toContain('"villager"');
+    const other = g.others(v)[0]!;
+    expect(JSON.stringify(playerView(engine, g.state, other).players)).not.toContain('"villager"');
+    // S'il meurt à nouveau, sa mort est annoncée normalement.
+    g.ok({ type: 'mj.override', op: 'kill', playerId: v });
+    expect(planView(g.state).announcements.filter((a) => a.type === 'death' && a.payload.playerId === v)).toHaveLength(1);
   });
 
   it('un acteur tué en pleine étape est retiré ; sans acteur l’étape se termine', () => {
