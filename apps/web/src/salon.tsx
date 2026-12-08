@@ -1,10 +1,12 @@
 import type { Face, SalonInfo } from '@lg/engine';
-import { useEffect, useRef } from 'react';
+import { DoorOpen, Drop, Eyes, Flask, MagicWand, MoonStars, PawPrint, Skull } from '@phosphor-icons/react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Avatar } from './brand';
 import { Cine, useBeats } from './cinema';
 import { play } from './sound';
 
-const FaceImg = ({ f, cls = '' }: { f: Face; cls?: string }) =>
-  f.photoUrl ? <img className={cls} src={f.photoUrl} alt="" /> : <span className={`${cls} face-ph`} />;
+const FaceImg = ({ f, cls = '' }: { f: Face; cls?: string }) => <Avatar p={f} className={cls} />;
+const Big = ({ children, cls = '' }: { children: ReactNode; cls?: string }) => <span className={`emoji-xl icon-xl ${cls}`}>{children}</span>;
 
 /**
  * Écran de la TV quand des vivants descendent au salon (loups, Sorcière…).
@@ -19,7 +21,7 @@ export function SalonStage({ salon }: { salon: SalonInfo }) {
 function GenericStage({ salon }: { salon: SalonInfo }) {
   return (
     <Cine>
-      <span className="emoji-xl">🚪</span>
+      <Big><DoorOpen /></Big>
       <div className="big-text">{salon.cue ? 'Ils sont arrivés au salon' : 'Ils descendent au salon…'}</div>
       <div className="sub-text">{salon.label}</div>
     </Cine>
@@ -41,22 +43,22 @@ function WolvesStage({ salon }: { salon: SalonInfo }) {
   if (!salon.cue && !chosen)
     return (
       <Cine variant="wolves">
-        <div className="eyes">👀</div>
+        <div className="eyes"><Eyes weight="fill" /></div>
         <div className="big-text">Les loups-garous descendent au salon…</div>
-        <div className="sub-text">Silence, ils arrivent 🤫</div>
+        <div className="sub-text">Silence, ils arrivent…</div>
       </Cine>
     );
   if (beat === 0 && !chosen)
     return (
       <Cine variant="wolves" back={<span className="vignette" />}>
-        <span className="emoji-xl shake">🐺</span>
+        <Big cls="wolf beat"><PawPrint /></Big>
         <div className="big-text">Les loups-garous sont là !</div>
-        <div className="eyes">🔥 👀 🔥</div>
+        <div className="eyes"><Eyes weight="fill" /></div>
       </Cine>
     );
   return (
     <Cine variant="wolves">
-      <div className="big-text">{chosen ? '🎯 Les loups ont choisi leur proie' : '🐺 Qui sera leur proie ?'}</div>
+      <div className="big-text">{chosen ? 'Les loups ont choisi leur proie' : 'Qui sera leur proie ?'}</div>
       <div className="candidates">
         {candidates.map((c) => (
           <div key={c.id} className={`cand ${chosen?.id === c.id ? 'chosen' : ''}`} style={chosen && chosen.id !== c.id ? { opacity: 0.35, animation: 'none' } : undefined}>
@@ -65,7 +67,7 @@ function WolvesStage({ salon }: { salon: SalonInfo }) {
           </div>
         ))}
       </div>
-      <div className="sub-text">{chosen ? `${chosen.pseudo} sera dévoré(e) cette nuit… 🩸` : 'Désignez votre victime au MJ, en silence.'}</div>
+      <div className="sub-text">{chosen ? `${chosen.pseudo} sera dévoré(e) cette nuit…` : 'Désignez votre victime au MJ, en silence.'}</div>
     </Cine>
   );
 }
@@ -99,22 +101,22 @@ function WitchStage({ salon }: { salon: SalonInfo }) {
   if (!salon.cue && !afterActions)
     return (
       <Cine variant="violet" back={<div className="bubbles">{[8, 22, 38, 55, 70, 86].map((l, i) => <span key={i} style={{ left: `${l}%`, animationDelay: `${i * 0.8}s` }} />)}</div>}>
-        <span className="emoji-xl">🧙‍♀️</span>
+        <Big cls="violet"><MagicWand /></Big>
         <div className="big-text">La Sorcière descend au salon…</div>
-        <div className="sub-text">Un chaudron bouillonne quelque part 🧪</div>
+        <div className="sub-text">Un chaudron bouillonne quelque part…</div>
       </Cine>
     );
   if (beat === 0 && !afterActions)
     return (
       <Cine variant="violet" back={<div className="bubbles">{[8, 22, 38, 55, 70, 86].map((l, i) => <span key={i} style={{ left: `${l}%`, animationDelay: `${i * 0.5}s` }} />)}</div>}>
-        <span className="emoji-xl shake">🧙‍♀️</span>
+        <Big cls="violet beat"><MagicWand /></Big>
         <div className="big-text">La Sorcière est arrivée !</div>
       </Cine>
     );
   if (beat === 1 && !afterActions)
     return (
       <Cine variant="blood" back={<span className="vignette" />}>
-        <span className="emoji-xl">🩸</span>
+        <Big cls="wolf"><Drop weight="fill" /></Big>
         <div className="big-text">Cette nuit, les loups-garous ont dévoré…</div>
         <div className="sub-text dots"><span>●</span><span>●</span><span>●</span></div>
       </Cine>
@@ -124,7 +126,7 @@ function WitchStage({ salon }: { salon: SalonInfo }) {
       <Cine variant="blood" back={<span className="vignette" />}>
         {victimsShown.length === 0 ? (
           <>
-            <span className="emoji-xl">🌙</span>
+            <Big><MoonStars /></Big>
             <div className="big-text">…personne. Les loups n’ont attaqué personne.</div>
           </>
         ) : (
@@ -133,7 +135,7 @@ function WitchStage({ salon }: { salon: SalonInfo }) {
               {victimsShown.map((v) => (
                 <div key={v.id}>
                   <FaceImg f={v} cls="face-xl dying" />
-                  <div className="big-text">☠️ {v.pseudo}</div>
+                  <div className="display-name sm">{v.pseudo}</div>
                 </div>
               ))}
             </div>
@@ -148,8 +150,8 @@ function WitchStage({ salon }: { salon: SalonInfo }) {
     <Cine variant="violet">
       {afterActions ? (
         <>
-          {savedFace && <div className="big-text">💚 {savedFace.pseudo} est sauvé(e) !</div>}
-          {poisonedFace && <div className="big-text">☠️ {poisonedFace.pseudo} est empoisonné(e)…</div>}
+          {savedFace && <div className="big-text">{savedFace.pseudo} est sauvé(e) !</div>}
+          {poisonedFace && <div className="big-text">{poisonedFace.pseudo} est empoisonné(e)…</div>}
         </>
       ) : (
         <div className="big-text">Voulez-vous utiliser une de vos précieuses potions ?</div>
@@ -163,14 +165,14 @@ function WitchStage({ salon }: { salon: SalonInfo }) {
       )}
       <div className="potions">
         <div className={`potion life ${lifeUsed || !canSave ? 'used' : ''} ${saved ? 'fired' : ''}`}>
-          <span className="flask">🧪</span>
+          <span className="flask"><Flask weight="fill" /></span>
           <b>Potion de vie</b>
           <small>{saved ? 'utilisée !' : lifeUsed ? 'déjà utilisée' : needsLife && !canSave ? 'inutile ce soir' : victimsShown.length === 0 ? 'personne à sauver' : 'disponible 💚'}</small>
         </div>
         <div className={`potion death ${deathUsed ? 'used' : ''} ${poisoned ? 'fired' : ''}`}>
-          <span className="flask">☠️</span>
+          <span className="flask"><Skull weight="fill" /></span>
           <b>Potion de mort</b>
-          <small>{poisoned ? 'utilisée !' : deathUsed ? 'déjà utilisée' : 'disponible 💜'}</small>
+          <small>{poisoned ? 'utilisée !' : deathUsed ? 'déjà utilisée' : 'disponible'}</small>
         </div>
       </div>
     </Cine>

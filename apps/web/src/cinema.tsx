@@ -1,5 +1,7 @@
 import type { Announcement, PublicPlayer } from '@lg/engine';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Bird, Heartbeat, PawPrint, Scales, SunHorizon } from '@phosphor-icons/react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Avatar } from './brand';
 import { ROLES, roleName } from './labels';
 import { FlipCard } from './roles';
 import { play } from './sound';
@@ -27,15 +29,18 @@ export function Cine({ variant = '', compact, children, back }: { variant?: stri
   );
 }
 
-const Face = ({ url, className = 'face-xl' }: { url: string | null; className?: string }) =>
-  url ? <img className={className} src={url} alt="" /> : <span className={`${className} face-ph`} />;
+const Face = ({ d, className = 'face-xl' }: { d: { id: string; pseudo: string; photoUrl: string | null }; className?: string }) => (
+  <Avatar p={d} className={className} />
+);
+/** Grand pictogramme d'une mise en scène. */
+const Big = ({ children, cls = '' }: { children: ReactNode; cls?: string }) => <span className={`emoji-xl icon-xl ${cls}`}>{children}</span>;
 
 // ─────────────────────────── Aube retenue : en attendant le MJ ───────────────────────────
 
 export function DawnWaiting({ compact }: { compact?: boolean }) {
   return (
     <Cine compact={compact} back={<span className="sun" />}>
-      <span className="emoji-xl">🌅</span>
+      <Big><SunHorizon /></Big>
       <div className="big-text">Le village se réveille…</div>
       <div className="sub-text">
         Le MJ s’apprête à annoncer les nouvelles <span className="dots"><span>.</span><span>.</span><span>.</span></span>
@@ -113,30 +118,30 @@ export function DeathReveal({ deaths, growl, seq, compact }: { deaths: Dead[]; g
     case 'intro':
       return (
         <Cine compact={compact} back={<span className="sun" />}>
-          <span className="emoji-xl">🌅</span>
+          <Big><SunHorizon /></Big>
           <div className="big-text">Le jour se lève…</div>
         </Cine>
       );
     case 'night':
       return (
         <Cine compact={compact} variant="blood" back={<span className="vignette" />}>
-          <span className="emoji-xl">🐺</span>
+          <Big cls="wolf"><PawPrint /></Big>
           <div className="big-text">Cette nuit…</div>
           <div className="sub-text">le village a-t-il été épargné ?</div>
         </Cine>
       );
     case 'nobody':
       return (
-        <Cine compact={compact} back={<div className="confetti">{['🎉', '✨', '🌟', '🎊', '☀️', '🕊️'].map((e, i) => <span key={i} style={{ left: `${8 + i * 17}%`, animationDelay: `${i * 0.7}s` }}>{e}</span>)}</div>}>
-          <span className="emoji-xl">😮‍💨</span>
-          <div className="big-text">Personne n’est mort cette nuit !</div>
-          <div className="sub-text">Les loups ont-ils dormi ? Ou la Sorcière veillait-elle… 🤔</div>
+        <Cine compact={compact} back={<span className="sun" />}>
+          <Big><Bird /></Big>
+          <div className="big-text">Personne n’est mort cette nuit</div>
+          <div className="sub-text">Les loups ont-ils dormi ? Ou la Sorcière veillait-elle…</div>
         </Cine>
       );
     case 'drum':
       return (
         <Cine compact={compact} variant="blood" back={<span className="vignette" />}>
-          <span className="emoji-xl shake">🥁</span>
+          <Big cls="beat"><Heartbeat /></Big>
           <div className="big-text">La victime est…</div>
           <div className="sub-text dots"><span>●</span><span>●</span><span>●</span></div>
         </Cine>
@@ -144,23 +149,23 @@ export function DeathReveal({ deaths, growl, seq, compact }: { deaths: Dead[]; g
     case 'face':
       return (
         <Cine compact={compact} variant="blood" back={<span className="vignette" />}>
-          <Face url={d!.photoUrl} className="face-xl dying" />
-          <div className="big-text">☠️ {d!.pseudo}</div>
+          <Face d={d!} className="face-xl dying" />
+          <div className="display-name">{d!.pseudo}</div>
           <div className="sub-text">n’a pas survécu à la nuit…</div>
         </Cine>
       );
     case 'role':
       return (
         <Cine compact={compact} variant="blood">
-          <div className="big-text" style={{ fontSize: compact ? '1.3rem' : undefined }}>☠️ {d!.pseudo}</div>
+          <div className="display-name sm">{d!.pseudo}</div>
           <div className="roles-row">
             {role ? (
-              <FlipCard roleId={role.id} name={role.name} description={role.description} shown={flipped} />
+              <FlipCard roleId={role.id} name={role.name} description={role.description} shown={flipped} bare={!compact} />
             ) : (
-              <div className="big-text">🤐 Son rôle reste secret…</div>
+              <div className="big-text">Son rôle reste secret…</div>
             )}
           </div>
-          <div className="sub-text">{flipped && role ? `Son rôle était : ${roleName(role.id)} !` : 'Son rôle était…'}</div>
+          {!(flipped && role) && <div className="sub-text">Son rôle était…</div>}
         </Cine>
       );
     case 'summary':
@@ -171,18 +176,127 @@ export function DeathReveal({ deaths, growl, seq, compact }: { deaths: Dead[]; g
 export function DawnSummary({ deaths, growl, compact }: { deaths: Dead[]; growl: boolean; compact?: boolean }) {
   return (
     <Cine compact={compact}>
-      <div className="big-text">{deaths.length === 0 ? '☀️ Une nuit paisible' : `☀️ Le village pleure ${deaths.length} mort${deaths.length > 1 ? 's' : ''}`}</div>
-      {growl && <div className="growl">🐻 Le MJ grogne ! Un loup est tout près…</div>}
+      <div className="big-text">{deaths.length === 0 ? 'Une nuit paisible' : `Le village pleure ${deaths.length} mort${deaths.length > 1 ? 's' : ''}`}</div>
+      {growl && <div className="growl"><PawPrint /> Le MJ grogne ! Un loup est tout près…</div>}
       <div className="summary-row">
         {deaths.map((d) => (
           <div className="sum" key={d.id}>
-            <Face url={d.photoUrl} className="" />
+            <Face d={d} className="" />
             <div>{d.pseudo}</div>
             <div className="badge">{d.role ? `${roleName(d.role)}` : 'rôle caché'}</div>
           </div>
         ))}
       </div>
-      <div className="sub-text">Place au débat : qui est le loup parmi vous ? 🗳️</div>
+      <div className="sub-text">Place au débat : qui est le loup parmi vous ?</div>
+    </Cine>
+  );
+}
+
+// ─────────────────────────── Verdict du vote ───────────────────────────
+
+export interface Verdict {
+  seq: number;
+  kind: 'eliminated' | 'spared' | 'nobody';
+  who: Dead | null;
+}
+
+const VERDICT_MS = 13_000;
+
+/**
+ * Le résultat du vote qui vient de tomber, le temps de l'animation (puis null). Un résultat déjà connu à
+ * l'ouverture de la page ne se rejoue pas.
+ */
+export function useVerdict(announcements: Announcement[], players: PublicPlayer[]): Verdict | null {
+  const last = [...announcements].reverse().find((a) => a.type === 'vote.result');
+  const baseline = useRef<number | null>(null);
+  if (baseline.current === null) baseline.current = last?.seq ?? 0;
+  const [active, setActive] = useState<number | null>(null);
+  const id = last ? ((last.payload.eliminated ?? last.payload.spared ?? null) as string | null) : null;
+  const p = id ? players.find((x) => x.id === id) : undefined;
+  const death = id && last ? announcements.find((a) => a.type === 'death' && a.seq > last.seq && a.payload.playerId === id) : undefined;
+  const role = (death?.payload.role as string | null) ?? p?.revealedRole ?? null;
+  const waitingRole = Boolean(last?.payload.eliminated) && !role;
+  useEffect(() => {
+    if (!last || last.seq <= baseline.current!) return;
+    baseline.current = last.seq;
+    setActive(last.seq);
+    if ('vibrate' in navigator) navigator.vibrate([300, 150, 300]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last?.seq]);
+  // Fin de l'animation : 13 s ; si le rôle est retenu (pause de la Servante), 7 s après sa révélation (40 s au plus).
+  const waited = useRef(false);
+  useEffect(() => {
+    if (active === null) return;
+    if (waitingRole) waited.current = true;
+    const ms = waitingRole ? 40_000 : waited.current ? 7_000 : VERDICT_MS;
+    const t = setTimeout(() => {
+      setActive(null);
+      waited.current = false;
+    }, ms);
+    return () => clearTimeout(t);
+  }, [active, waitingRole]);
+  if (!last || active !== last.seq) return null;
+  return {
+    seq: last.seq,
+    kind: last.payload.eliminated ? 'eliminated' : last.payload.spared ? 'spared' : 'nobody',
+    who: p ? { id: p.id, pseudo: p.pseudo, photoUrl: p.photoUrl, role } : null,
+  };
+}
+
+/** « Le village a tranché… » : roulement de tambour, photo du condamné, puis sa carte qui se retourne. */
+export function VerdictReveal({ verdict, compact }: { verdict: Verdict; compact?: boolean }) {
+  const idx = useBeats([0, 3600, 6800], verdict.seq);
+  useEffect(() => {
+    play(idx === 0 ? 'drumroll' : idx === 1 ? 'sting' : 'gong');
+  }, [idx, verdict.seq]);
+  const [flipped, setFlipped] = useState(false);
+  useEffect(() => {
+    setFlipped(false);
+    if (idx !== 2) return;
+    const t = setTimeout(() => setFlipped(true), 700);
+    return () => clearTimeout(t);
+  }, [idx]);
+  const w = verdict.who;
+  const role = w?.role ? ROLES.find((r) => r.id === w.role) : null;
+
+  if (idx === 0)
+    return (
+      <Cine variant="blood" compact={compact} back={<div className="vignette" />}>
+        <Big><Scales /></Big>
+        <div className="big-text">Le village a tranché…</div>
+        <div className="sub-text">Les bulletins sont comptés <span className="dots"><span>.</span><span>.</span><span>.</span></span></div>
+      </Cine>
+    );
+  if (verdict.kind === 'nobody' || !w)
+    return (
+      <Cine compact={compact}>
+        <Big><Bird /></Big>
+        <div className="big-text">Personne n’est éliminé</div>
+        <div className="sub-text">Le village n’a pas réussi à se décider</div>
+      </Cine>
+    );
+  if (verdict.kind === 'spared')
+    return (
+      <Cine compact={compact}>
+        <Face d={w} />
+        <div className="display-name">{w.pseudo}</div>
+        <div className="big-text">est épargné(e) !</div>
+        <div className="sub-text">Le sort en a décidé autrement…</div>
+      </Cine>
+    );
+  if (idx === 1)
+    return (
+      <Cine variant="blood" compact={compact} back={<div className="vignette" />}>
+        <Face d={w} className="face-xl dying" />
+        <div className="display-name">{w.pseudo}</div>
+        <div className="sub-text">est éliminé(e) par le village…</div>
+      </Cine>
+    );
+  return (
+    <Cine variant="blood" compact={compact}>
+      <div className="display-name sm">{w.pseudo}</div>
+      <FlipCard roleId={role?.id ?? null} name={role?.name ?? ''} description={role?.description ?? ''} shown={flipped && !!role} bare={!compact} />
+      {!(role && flipped) && <div className="sub-text">Son rôle était <span className="dots"><span>.</span><span>.</span><span>.</span></span></div>}
     </Cine>
   );
 }

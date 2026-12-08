@@ -91,6 +91,7 @@ Une mise à jour **pendant une partie** ne la casse pas : le serveur redémarre,
 - [ ] Téléphones en silencieux, luminosité basse : l'app prévient par vibration.
 - [ ] Sur iPhone, rester dans **Safari** pendant toute la partie, sans ajouter l'app à l'écran d'accueil en cours de route. Sur iPhone, l'app de l'écran d'accueil ne partage pas sa mémoire avec Safari, et le joueur perdrait sa place.
 - [ ] La TV affiche le plan en plein écran (bouton « Plein écran »).
+- [ ] Sur la TV, clique une fois sur **🔊 Activer le son** (les navigateurs bloquent le son tant qu'on n'a pas cliqué). Le son ne sort que de la TV : les téléphones vibrent.
 - [ ] **Test de redémarrage** : pendant une nuit, relance `pnpm run deploy` depuis l'ordinateur. Le déploiement redémarre le serveur. La partie doit continuer sans perte : même étape, même temps restant, téléphones reconnectés.
 
 ## Quotas gratuits (largement suffisants)

@@ -27,7 +27,7 @@ export const ROLE_META: Record<string, RoleMeta> = {
 };
 
 export const roleEmoji = (id: string | null | undefined) => (id ? (ROLE_META[id]?.emoji ?? '🎭') : '🎭');
-const teamOf = (id: string | null | undefined) => ROLES.find((r) => r.id === id)?.team ?? 'village';
+export const teamOf = (id: string | null | undefined) => ROLES.find((r) => r.id === id)?.team ?? 'village';
 const TEAM_LABEL: Record<string, string> = { village: 'Camp du village', wolves: 'Camp des loups', solo: 'Joue en solo' };
 
 const EXT = ['jpg', 'png', 'webp'];
@@ -68,8 +68,10 @@ export function CardBack() {
  * Carte de rôle : dos au repos, elle se retourne quand `shown` est vrai.
  * Face : grande illustration, puis nom et explication du rôle en bas.
  */
-export function FlipCard({ roleId, name, description, shown, extra, onPress }: {
+export function FlipCard({ roleId, name, description, shown, extra, onPress, bare }: {
   roleId: string | null;
+  /** TV : pas de texte d'explication (illisible à 3 m), seulement l'illustration et le nom. */
+  bare?: boolean;
   name: string;
   description: string;
   shown: boolean;
@@ -79,7 +81,7 @@ export function FlipCard({ roleId, name, description, shown, extra, onPress }: {
   const tag = roleId ? ROLE_META[roleId]?.tagline : '';
   return (
     <div
-      className={`flipcard ${shown ? 'is-flipped' : ''}`}
+      className={`flipcard ${shown ? 'is-flipped' : ''} ${bare ? 'bare' : ''}`}
       onPointerDown={onPress?.down}
       onPointerUp={onPress?.up}
       onPointerLeave={onPress?.up}
@@ -93,7 +95,7 @@ export function FlipCard({ roleId, name, description, shown, extra, onPress }: {
           <div className="info">
             <h3>{roleEmoji(roleId)} {name}</h3>
             <div className="tagline">{TEAM_LABEL[teamOf(roleId)]}{tag ? ` · ${tag}` : ''}</div>
-            <p>{description}</p>
+            {!bare && <p>{description}</p>}
             {extra && <div className="meta">{extra}</div>}
           </div>
         </div>

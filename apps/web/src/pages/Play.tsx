@@ -1,8 +1,10 @@
 import type { PlayerView, SpectatorView, TargetOption } from '@lg/engine';
+import { Check, ClockCounterClockwise, Ghost, HandTap, Heart, MapPin, MapTrifold, MoonStars, Pause, Couch, Television, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Logo, Signature } from '../brand';
-import { DawnWaiting, DeathReveal, deathsOfDawn } from '../cinema';
+import { Avatar, Logo, Signature } from '../brand';
+import { PhaseIcon } from '../icons';
+import { DawnWaiting, DeathReveal, deathsOfDawn, useVerdict } from '../cinema';
 import { DayAnnouncements, GameOver } from '../components';
 import { HouseMap } from '../housemap';
 import { InstallHint } from '../install';
@@ -24,6 +26,9 @@ export function Play() {
   useWakeLock(v?.status === 'running');
   const sun = useSunrise(v?.phase, v?.status);
   const [sheet, setSheet] = useState<'map' | 'votes' | null>(null);
+  const verdict = useVerdict(v?.announcements ?? [], v?.players ?? []);
+  // Les grands moments se regardent sur la TV : le téléphone devient une simple manette.
+  const dawnShow = v?.status === 'running' && v.phase === 'dawn' && (v.dawnHeld || v.cue?.kind === 'dawn.reveal');
 
   if (game.welcome?.role === 'guest' || game.error?.code === 'BYE')
     return (
@@ -37,26 +42,29 @@ export function Play() {
   return (
     <main className="phone">
       {sun && <Sunrise />}
-      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-        <span className="row" style={{ gap: 8 }}>
-          <Logo size={30} />
-          <strong><span className={`dot ${game.connected ? '' : 'off'}`} />{v.me.pseudo}</strong>
-        </span>
-        <span className="badge">{PHASE_LABELS[v.phase] ?? v.phase}{v.timer.paused ? ' · ⏸ pause' : ''}</span>
-      </div>
-      {v.status === 'running' && v.me.alive && <RoomStrip v={v} />}
+      <header className="phone-head">
+        <Logo size={30} />
+        <strong className="ph-name"><span className={`dot ${game.connected ? '' : 'off'}`} />{v.me.pseudo}</strong>
+        {v.status === 'running' && (
+          <span className={`ph-timer ${left !== null && left > 0 && left <= 10 && !v.timer.paused ? 'ending' : ''}`}>{v.timer.paused && <Pause weight="fill" />}{fmt(left)}</span>
+        )}
+        <div className="ph-sub">
+          <span className="badge"><PhaseIcon phase={v.phase} /> {PHASE_LABELS[v.phase] ?? v.phase}{v.timer.paused ? ' · pause' : ''}</span>
+          {v.status === 'running' && v.me.alive && <RoomChip v={v} />}
+        </div>
+      </header>
       {v.status === 'lobby' ? (
         <Lobby v={v} leave={() => game.cmd({ type: 'player.leave' })} />
       ) : (
         <>
-          <p className="timer" style={{ textAlign: 'center' }}>{fmt(left)}</p>
           {game.error && <div className="error">{game.error.message}</div>}
           {v.status === 'over' ? (
             <GameOver winner={v.winner} players={v.players} />
+          ) : verdict || dawnShow ? (
+            <LookAtTv />
           ) : (
             <>
-              <DawnOrDay v={v} />
-              <LastVote v={v} />
+              {v.vote && v.me.alive ? <NightLine v={v} /> : <><DawnOrDay v={v} /><LastVote v={v} /></>}
               {v.phase === 'launch' && <RolePanel v={v} />}
               {!v.me.alive && !v.myStep ? (
                 <Dead v={v} cmd={game.cmd} />
@@ -69,24 +77,24 @@ export function Play() {
               )}
             </>
           )}
-          {v.phase !== 'launch' && <RolePanel v={v} />}
+          {v.phase !== 'launch' && !verdict && !dawnShow && <RolePanel v={v} />}
         </>
       )}
       <Signature />
       {v.status === 'running' && (
         <nav className="dock">
-          <button className="secondary" onClick={() => setSheet('map')}>🗺️ La carte</button>
-          {v.voteHistory.length > 0 && <button className="secondary" onClick={() => setSheet('votes')}>🗳️ Historique des votes</button>}
+          <button className="secondary" onClick={() => setSheet('map')}><MapTrifold size="1.5em" /> La carte</button>
+          {v.voteHistory.length > 0 && <button className="secondary" onClick={() => setSheet('votes')}><ClockCounterClockwise size="1.5em" /> Votes</button>}
         </nav>
       )}
       {sheet === 'map' && (
-        <Sheet title="🗺️ La maison" onClose={() => setSheet(null)}>
+        <Sheet title="La maison" onClose={() => setSheet(null)}>
           <PlayerMap v={v} title="" />
-          <p className="muted small" style={{ textAlign: 'center' }}>🏗️ Le vrai plan de la maison arrive bientôt.</p>
+          <p className="muted small" style={{ textAlign: 'center' }}>Le vrai plan de la maison arrive bientôt.</p>
         </Sheet>
       )}
       {sheet === 'votes' && (
-        <Sheet title="🗳️ Historique des votes" onClose={() => setSheet(null)}>
+        <Sheet title="Historique des votes" onClose={() => setSheet(null)}>
           <VoteHistory log={v.voteHistory} players={v.players} />
         </Sheet>
       )}
@@ -98,14 +106,14 @@ function Lobby({ v, leave }: { v: View; leave: () => void }) {
   return (
     <>
       <h1>En attente du MJ…</h1>
-      <p className="muted">{v.players.length} joueur(s) inscrit(s)</p>
+      <p className="muted">{v.players.length} joueur{v.players.length > 1 ? 's' : ''} au village</p>
       <InstallHint />
-      <div className="grid">
+      <div className="mosaic">
         {v.players.map((p) => (
-          <div className="player" key={p.id}>
-            {p.photoUrl ? <img src={p.photoUrl} alt="" /> : <div className="avatar" />}
-            {p.pseudo}
-          </div>
+          <figure className={`mosaic-p ${p.id === v.me.id ? 'me' : ''}`} key={p.id}>
+            <Avatar p={p} />
+            <figcaption>{p.pseudo}</figcaption>
+          </figure>
         ))}
       </div>
       <p>
@@ -119,25 +127,42 @@ function Lobby({ v, leave }: { v: View; leave: () => void }) {
 function Neutral({ v }: { v: View }) {
   const night = v.phase === 'night' || v.phase === 'launch' || v.phase === 'return';
   return (
-    <div className="card" style={{ textAlign: 'center' }}>
-      <span style={{ fontSize: '2.4rem' }}>{night ? '🌙' : '☀️'}</span>
-      <p style={{ fontSize: '1.15rem', fontWeight: 700, margin: '4px 0' }}>{night ? 'Reste dans ta pièce, en silence 🤫' : 'Rendez-vous au salon 🛋️'}</p>
-      {v.step && <p className="muted" style={{ margin: '0 0 10px' }}>{v.step.label}</p>}
+    <div className={`neutral ${night ? 'is-night' : ''}`}>
+      <span className="neutral-icon">{night ? <MoonStars /> : <Couch />}</span>
+      <p className="neutral-title">{night ? 'Ferme les yeux' : 'Rendez-vous au salon'}</p>
+      <p className="muted">{night ? 'Reste dans ta pièce, en silence.' : v.step?.label}</p>
     </div>
   );
 }
 
-/** Bandeau permanent : la pièce où l'on est affecté, bien visible. */
-function RoomStrip({ v }: { v: View }) {
+/** Puce permanente de l'en-tête : la pièce où l'on est affecté. */
+function RoomChip({ v }: { v: View }) {
   const room = v.rooms.find((r) => r.id === v.me.roomId);
   if (!room) return null;
   return (
-    <div className="roomstrip">
-      <span className="rs-pin">📍</span>
-      <span className="rs-label">Ta pièce</span>
-      <span className="rs-num">{room.number}</span>
-      <span className="rs-name">{room.name}</span>
+    <span className="room-chip"><MapPin weight="fill" /> <b>{room.number}</b> {room.name}</span>
+  );
+}
+
+/** Pendant l'aube et le verdict : le téléphone renvoie vers la TV (modèle des jeux de salon). */
+function LookAtTv() {
+  return (
+    <div className="look-tv">
+      <Television className="look-tv-icon" />
+      <p className="look-tv-title">Regarde la TV</p>
+      <Logo size={64} glow />
     </div>
+  );
+}
+
+/** Pendant le vote, les morts de la nuit tiennent sur une ligne : l'action principale reste visible. */
+function NightLine({ v }: { v: View }) {
+  const { deaths } = deathsOfDawn(v.announcements, v.players);
+  if (!deaths.length) return null;
+  return (
+    <p className="night-line">
+      <Ghost weight="fill" /> Cette nuit : {deaths.map((d, i) => <span key={d.id}>{i > 0 && ', '}<b>{d.pseudo}</b>{d.role ? ` (${roleName(d.role)})` : ''}</span>)}
+    </p>
   );
 }
 
@@ -147,7 +172,7 @@ function RoomHero({ v }: { v: View }) {
   if (!room) return null;
   return (
     <div className="roomhero">
-      <span className="rh-label">📍 Rejoins ta pièce</span>
+      <span className="rh-label"><MapPin weight="fill" /> Rejoins ta pièce</span>
       <span className="rh-num">{room.number}</span>
       <span className="rh-name">{room.name}</span>
     </div>
@@ -217,11 +242,11 @@ function MyStep({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
       <h2 style={{ marginTop: 0 }}>{st.sub === 'return' ? 'Retour' : st.label}</h2>
       {st.instruction && st.sub === 'act' && <p style={{ fontSize: '1.1rem' }}>{st.instruction}</p>}
       {st.sub === 'return' && <p style={{ fontSize: '1.1rem' }}>Regagne ta pièce sans bruit.</p>}
-      {st.goToLobby && st.sub === 'act' && <p className="badge">🛋️ Salon</p>}
+      {st.goToLobby && st.sub === 'act' && <p className="badge"><Couch /> Salon</p>}
       {(stepId === 'launch' || stepId === 'return' || st.sub === 'return') && (
         <>
           <RoomHero v={v} />
-          <PlayerMap v={v} title="🗺️ La maison" />
+          <PlayerMap v={v} title="La maison" />
         </>
       )}
       {st.input === 'player' && st.sub === 'act' && (
@@ -238,16 +263,16 @@ function MyStep({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
                 ))}
               </div>
             )}
-            <div className="grid" style={{ marginTop: 10 }}>
+            <div className="pick-grid">
               {targets.map((t) => (
-                <button key={t.id} className={picked.includes(t.id) ? '' : 'secondary'} onClick={() => toggle(t.id)}>
+                <button key={t.id} className={`pick ${picked.includes(t.id) ? 'on' : 'secondary'}`} aria-pressed={picked.includes(t.id)} onClick={() => { toggle(t.id); navigator.vibrate?.(10); }}>
                   {t.label}
                   {t.occupant && <div className="muted" style={{ fontWeight: 400 }}>{t.occupant}</div>}
                 </button>
               ))}
             </div>
             <p className="row">
-              <button disabled={!canSend} onClick={send}>
+              <button className="big-cta" disabled={!canSend} onClick={send}>
                 {current ? actionLabel(stepId, current) : 'Valider'}
                 {need === 2 ? ` (${picked.length}/2)` : ''}
               </button>
@@ -266,45 +291,51 @@ function Vote({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
   useEffect(() => {
     if (vote.secret && vote.open) play('voteStart');
   }, [vote.secret, vote.open]);
-  const title = vote.round === 2 ? 'Second tour : départagez les ex aequo' : 'Vote du village';
+  const title = vote.round === 2 ? 'Second tour' : 'Qui est le loup\u00a0?';
+  const choose = (id: string | null) => {
+    navigator.vibrate?.(12);
+    cmd({ type: 'player.vote', targetId: id });
+  };
+  const alive = v.players.filter((p) => p.alive);
   return (
-    <div className={`card ${vote.secret && vote.open ? 'ballot-open' : ''}`}>
-      <h2 style={{ marginTop: 0 }}>{title}{vote.secret ? ' 🤫' : ''}</h2>
+    <section className={`vote-panel ${vote.secret && vote.open ? 'ballot-open' : ''}`}>
+      <h2 className="vote-title">{title}{vote.secret ? ' · vote secret' : ''}</h2>
+      {vote.round === 2 && <p className="muted">Départagez les ex æquo.</p>}
       {vote.secret && !vote.open && (
-        <p className="vote-banner">🗣️ <b>Débat en cours.</b> Le vote est secret : à la fin du timer, tu auras quelques secondes pour voter. Prépare ton choix !</p>
+        <p className="vote-banner"><b>Débat en cours.</b> À la fin du timer, tu auras quelques secondes pour voter. Prépare ton choix !</p>
       )}
-      {vote.secret && vote.open && <p className="vote-banner hot">⏱️ <b>Vote maintenant !</b> Personne ne voit ton choix avant la fin.</p>}
+      {vote.secret && vote.open && <p className="vote-banner hot"><b>Vote maintenant !</b> Personne ne voit ton choix avant la fin.</p>}
       {!vote.canVote ? (
         <p className="muted">Tu ne peux pas voter aujourd’hui.</p>
       ) : (
         <>
-          <p>
-            Ton vote : <strong>{vote.myBallot === undefined ? 'aucun' : vote.myBallot === null ? 'je ne vote contre personne' : name(vote.myBallot)}</strong>
-            {vote.open && <span className="muted"> · ✏️ tu peux le modifier jusqu’à la fin du timer</span>}
-          </p>
-          <div className="grid">
-            {v.players.map((p) => {
-              const candidate = vote.candidates.includes(p.id) && p.alive;
+          <div className="vote-grid">
+            {alive.map((p) => {
+              const candidate = vote.candidates.includes(p.id);
+              const mine = vote.myBallot === p.id;
               return (
                 <button
                   key={p.id}
-                  className={`vote-btn ${vote.myBallot === p.id ? '' : 'secondary'}`}
+                  className={`vote-pick ${mine ? 'on' : ''}`}
+                  aria-pressed={mine}
                   disabled={!candidate || !vote.open}
-                  style={{ opacity: p.alive ? 1 : 0.35 }}
-                  onClick={() => cmd({ type: 'player.vote', targetId: p.id })}
+                  onClick={() => choose(p.id)}
                 >
-                  {p.photoUrl ? <img src={p.photoUrl} alt="" /> : <span className="avatar" />}
-                  {p.pseudo}
+                  <Avatar p={p} className="vp-face" />
+                  <span className="vp-name">{p.pseudo}</span>
+                  {mine && <span className="vp-check"><Check weight="bold" /></span>}
                 </button>
               );
             })}
           </div>
-          <p>
-            <button className="secondary small" disabled={!vote.open} onClick={() => cmd({ type: 'player.vote', targetId: null })}>Ne voter contre personne</button>
+          <p className="vote-mine">
+            Ton vote : <strong>{vote.myBallot === undefined ? 'aucun' : vote.myBallot === null ? 'personne' : name(vote.myBallot)}</strong>
+            {vote.open && <span className="muted"> · modifiable jusqu’à la fin</span>}
           </p>
+          <button className={`secondary small ${vote.myBallot === null ? 'on' : ''}`} disabled={!vote.open} onClick={() => choose(null)}>Ne voter contre personne</button>
         </>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -314,7 +345,7 @@ function LastVote({ v }: { v: View }) {
   if (!last || last.day !== v.dayNumber || ['night', 'launch', 'dawn'].includes(v.phase) || v.vote) return null;
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>🗳️ Résultat du vote</h2>
+      <h2 style={{ marginTop: 0 }}>Résultat du vote</h2>
       <VoteHistory log={[last]} players={v.players} />
     </div>
   );
@@ -326,8 +357,8 @@ function Dead({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
   const name = (id: string) => v.players.find((p) => p.id === id)?.pseudo ?? '?';
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>👻 Tu es mort</h2>
-      <p>Rejoins le salon et suis la partie en silence 🤫</p>
+      <h2 style={{ marginTop: 0 }}><Ghost /> Tu es mort·e</h2>
+      <p>Rejoins le salon et suis la partie en silence.</p>
       {sp && (
         <HouseMap
           compact
@@ -377,9 +408,9 @@ function RolePanel({ v }: { v: View }) {
   if (!role) return null;
   const extra = (
     <>
-      {room && <div>📍 Ta pièce : {room.name}</div>}
-      {v.me.lover && <div>💘 Amoureux de {v.me.lover.pseudo} ({v.rooms.find((r) => r.id === v.me.lover!.roomId)?.name})</div>}
-      {v.me.sisters.map((s) => <div key={s.id}>👯‍♀️ Ta sœur : {s.pseudo} ({v.rooms.find((r) => r.id === s.roomId)?.name})</div>)}
+      {room && <div><MapPin weight="fill" /> Ta pièce : {room.name}</div>}
+      {v.me.lover && <div><Heart weight="fill" /> Amoureux de {v.me.lover.pseudo} ({v.rooms.find((r) => r.id === v.me.lover!.roomId)?.name})</div>}
+      {v.me.sisters.map((s) => <div key={s.id}><UsersThree /> Ta sœur : {s.pseudo} ({v.rooms.find((r) => r.id === s.roomId)?.name})</div>)}
     </>
   );
   return (
@@ -392,7 +423,7 @@ function RolePanel({ v }: { v: View }) {
         extra={extra}
         onPress={{ down: () => { setShown(true); play('whoosh'); }, up: () => setShown(false) }}
       />
-      <div className="holdhint">👆 <b>Maintiens ton doigt</b> sur la carte pour découvrir ton rôle</div>
+      <div className="holdhint"><HandTap /> <b>Maintiens ton doigt</b> sur la carte pour découvrir ton rôle</div>
     </div>
   );
 }

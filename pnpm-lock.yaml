@@ -38,10 +38,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource/montserrat':
+      '@fontsource/fraunces':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/montserrat-alternates':
+      '@fontsource/montserrat':
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/montserrat-subrayada':
@@ -50,6 +50,9 @@ importers:
       '@lg/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@phosphor-icons/react':
+        specifier: ^2.1.10
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
@@ -823,8 +826,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource/montserrat-alternates@5.3.1':
-    resolution: {integrity: sha512-hPJcNM9wAdCMjvESPpbVVGma8pizFET9tb7btvbzxrdPjoSgE7f8PJccuezosY5JUf3XXQB9KcVAccX3Z0IqgQ==}
+  '@fontsource/fraunces@5.3.1':
+    resolution: {integrity: sha512-xQ5RjYmlAIBKInSZ2uRbpwxXOm6kXRSe9BsMqu7z5Tx8nIzJjPH7MmRsVUTuWODhGpDnTKjcI0TP1Y/hRCJkUg==}
 
   '@fontsource/montserrat-subrayada@5.3.1':
     resolution: {integrity: sha512-EyNKw7cxdtRgPGSSBkrzoqCpY5PDu+knWxdljPJa0/8PdnRHSdyVDnFIpXqifWjTu96iyf80+P7fkCw/Qjs4bQ==}
@@ -1006,6 +1009,13 @@ packages:
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
+
+  '@phosphor-icons/react@2.1.10':
+    resolution: {integrity: sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA==}
+    engines: {node: '>=10'}
+    peerDependencies:
+      react: '>= 16.8'
+      react-dom: '>= 16.8'
 
   '@poppinss/colors@4.1.6':
     resolution: {integrity: sha512-H9xkIdFswbS8n1d6vmRd8+c10t2Qe+rZITbbDHHkQixH5+2x1FDGmi/0K+WgWiqQFKPSlIYB7jlH6Kpfn6Fleg==}
@@ -3602,7 +3612,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fontsource/montserrat-alternates@5.3.1': {}
+  '@fontsource/fraunces@5.3.1': {}
 
   '@fontsource/montserrat-subrayada@5.3.1': {}
 
@@ -3746,6 +3756,11 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@oxc-project/types@0.160.0': {}
+
+  '@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@poppinss/colors@4.1.6':
     dependencies:

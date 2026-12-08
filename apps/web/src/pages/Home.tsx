@@ -1,3 +1,4 @@
+import { Crown, DeviceMobile } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Logo, Signature } from '../brand';
@@ -40,11 +41,11 @@ export function Home() {
       <div className="hero">
         <Logo size={150} glow />
         <h1>Loup-Garou Live</h1>
-        <p className="muted">🐺 Le jeu du village, dans la vraie maison 🏠</p>
+        <p className="muted">Le jeu du village, dans la vraie maison</p>
       </div>
       {known.length > 0 && (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>↩️ Reprendre</h2>
+          <h2 style={{ marginTop: 0 }}>Reprendre</h2>
           <div className="row">
             {known.map((g) => (
               <Link key={g.kind + g.code} className="button" to={`/${g.kind === 'mj' ? 'mj' : 'play'}/${g.code}`}>
@@ -55,12 +56,12 @@ export function Home() {
         </div>
       )}
       <div className="card">
-        <h2>📱 Joueur</h2>
+        <h2><DeviceMobile /> Joueur</h2>
         <p className="muted">Scanne le QR code affiché par le MJ, ou entre le code de la partie.</p>
         <Link className="button" to="/join">Rejoindre une partie</Link>
       </div>
       <div className="card">
-        <h2>🎩 Maître du jeu</h2>
+        <h2><Crown /> Maître du jeu</h2>
         <p className="muted">Crée une partie depuis l’ordinateur qui pilotera le jeu.</p>
         <button onClick={create} disabled={busy}>Créer une partie</button>
         {error && <div className="error">{error}</div>}

@@ -1,3 +1,5 @@
+import { Bed, Couch, MapPin, MoonStars, Skull, User } from '@phosphor-icons/react';
+import { Avatar } from './brand';
 import type { Room } from '@lg/engine';
 
 export interface MapPlayer {
@@ -67,28 +69,28 @@ export function HouseMap({ rooms, players, mode, myRoomId, selected, onSelect, c
             <span className="rname">{r.name}</span>
             {mode !== 'player' && first && (
               <>
-                {first.photoUrl ? <img className="face-img" src={first.photoUrl} alt="" /> : <span className="face-ph" />}
+                <Avatar p={first} className="face-img" />
                 <span className="who">{occ.map((o) => o.pseudo).join(' + ')}</span>
                 {badge && occ.map((o) => <span key={o.id} className="rn">{badge(o)}</span>)}
               </>
             )}
-            {mode !== 'player' && !first && <span className="state">{state === 'dead' ? '🪦' : '🌙'}</span>}
-            {mode === 'player' && <span className="state">{state === 'occupied' ? '🙂' : state === 'dead' ? '🪦' : '💤'}</span>}
-            {myRoomId === r.id && <span className="you">📍</span>}
+            {mode !== 'player' && !first && <span className="state">{state === 'dead' ? <Skull /> : <MoonStars />}</span>}
+            {mode === 'player' && <span className="state">{state === 'occupied' ? <User weight="fill" /> : state === 'dead' ? <Skull /> : <Bed />}</span>}
+            {myRoomId === r.id && <span className="you"><MapPin weight="fill" /></span>}
           </button>
         );
       })}
 
       {lobby && (
         <div className="room-tile lobby" style={{ left: '50%', top: '50%', width: compact ? '34%' : '27%' }}>
-          <span className="rname">🛋️ {lobby.name}</span>
+          <span className="rname"><Couch /> {lobby.name}</span>
           {mode === 'player' ? (
-            <span className="state">{dead.length > 0 ? `💀 ×${dead.length}` : '✨'}</span>
+            <span className="state">{dead.length > 0 ? <><Skull /> ×{dead.length}</> : <Couch />}</span>
           ) : dead.length > 0 ? (
             <div className="faces">
               {dead.map((p) => (
                 <div key={p.id} className="mini" title={p.pseudo}>
-                  {p.photoUrl ? <img src={p.photoUrl} alt="" /> : <span className="face-ph" />}
+                  <Avatar p={p} />
                   <span>{p.pseudo}</span>
                 </div>
               ))}

@@ -10,10 +10,11 @@
     "test": "echo \"(pas de tests web avant M3)\""
   },
   "dependencies": {
+    "@fontsource/fraunces": "^5.3.1",
     "@fontsource/montserrat": "^5.3.1",
-    "@fontsource/montserrat-alternates": "^5.3.1",
     "@fontsource/montserrat-subrayada": "^5.3.1",
     "@lg/engine": "workspace:*",
+    "@phosphor-icons/react": "^2.1.10",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

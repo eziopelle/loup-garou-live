@@ -1,3 +1,4 @@
+import { BellSimpleSlash, DeviceMobile, SunDim } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
 // Événement d'installation de Chrome (Android, ordinateur), capturé dès le chargement de la page.
@@ -47,19 +48,19 @@ export function InstallHint() {
   return (
     <div className="card hint">
       <h2 style={{ marginTop: 0 }}>Prépare ton téléphone</h2>
-      <ul>
-        <li>Coupe le son : l’app te prévient par <strong>vibration</strong>.</li>
-        <li>Garde cette page ouverte pendant toute la partie ; l’écran reste allumé tout seul.</li>
-        <li>Baisse la luminosité : personne ne doit voir ton écran depuis le couloir.</li>
-        {!installed && deferred && (
-          <li>
-            Pour plus de confort, installe l’app : <button className="small" onClick={install}>Installer Loup-Garou</button>
-          </li>
-        )}
-        {/* Pas de conseil d'installation sur iPhone : l'app de l'écran d'accueil n'y partage pas
-            sa mémoire avec Safari, le joueur perdrait sa place dans la partie. */}
-        {isIos() && !installed && <li>Reste dans Safari : n’ajoute pas l’app à l’écran d’accueil en cours de partie.</li>}
+      <ul className="tips">
+        <li><BellSimpleSlash size="1.6em" /><span>Mode <strong>silencieux</strong> : l’app vibre</span></li>
+        <li><DeviceMobile size="1.6em" /><span>Garde la page <strong>ouverte</strong></span></li>
+        <li><SunDim size="1.6em" /><span><strong>Luminosité</strong> au minimum</span></li>
       </ul>
+      {!installed && deferred && (
+        <p>
+          Pour plus de confort : <button className="small" onClick={install}>Installer Loup-Garou</button>
+        </p>
+      )}
+      {/* Pas de conseil d'installation sur iPhone : l'app de l'écran d'accueil n'y partage pas
+          sa mémoire avec Safari, le joueur perdrait sa place dans la partie. */}
+      {isIos() && !installed && <p className="muted small">Reste dans Safari : n’ajoute pas l’app à l’écran d’accueil en cours de partie.</p>}
       <button
         className="secondary small"
         onClick={() => {
