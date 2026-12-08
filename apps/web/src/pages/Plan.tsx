@@ -1,5 +1,6 @@
 import type { PlanView } from '@lg/engine';
 import { useParams } from 'react-router';
+import { DayAnnouncements, GameOver } from '../components';
 import { PHASE_LABELS, roleName } from '../labels';
 import { fmt, useCountdown, useGame } from '../net';
 
@@ -17,6 +18,8 @@ export function Plan() {
         <span className="timer">{fmt(left)}</span>
       </div>
       {v.step && <p>{v.step.label}</p>}
+      {v.status === 'over' && <GameOver winner={v.winner} players={v.players} />}
+      {['dawn', 'vote'].includes(v.phase) && v.status === 'running' && <DayAnnouncements announcements={v.announcements} players={v.players} />}
       {v.status === 'lobby' && <p className="muted">Rejoignez la partie avec le code <strong className="big">{code}</strong></p>}
       <div className="grid">
         {v.players.map((p) => (
