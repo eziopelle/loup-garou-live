@@ -2,6 +2,12 @@ import type { Engine } from './engine.js';
 import { allPlayers, occupiedRooms, player, roomOf } from './helpers.js';
 import type { GameEvent, GameState, Phase, PlayerId, Room, Winner } from './types.js';
 
+/** Animation lancée par le MJ pour l'étape en cours (sinon null). */
+export interface ActiveCue {
+  kind: 'dawn.reveal' | 'arrive';
+  seq: number;
+}
+
 // Chaque écran reçoit sa propre vue, calculée par le serveur à partir de l'état.
 // Aucune vue (sauf MJ et spectateurs) ne contient le rôle d'un joueur vivant non révélé.
 
@@ -45,9 +51,23 @@ const PUBLIC_ANNOUNCEMENTS = new Set([
   'game.over',
 ]);
 
+/** Aube retenue : le MJ n'a pas encore lancé l'annonce des morts de la nuit. */
+export const isDawnHeld = (s: GameState) => s.status === 'running' && s.step?.defId === 'dawn' && s.flags.dawnHold;
+
+/** Morts de l'aube en cours, cachés (vivants, rôle secret) tant que l'aube est retenue. */
+const heldDead = (s: GameState): Set<PlayerId> =>
+  isDawnHeld(s) ? new Set(s.deaths.filter((d) => d.day === s.dayNumber).map((d) => d.playerId)) : new Set();
+
+const activeCue = (s: GameState): ActiveCue | null =>
+  s.cue && s.step && s.cue.stepKey === s.step.key ? { kind: s.cue.kind, seq: s.cue.seq } : null;
+
 function publicPlayers(s: GameState): PublicPlayer[] {
   const over = s.status === 'over';
+  const held = heldDead(s);
   return allPlayers(s).map((p) => {
+    if (held.has(p.id)) {
+      return { id: p.id, pseudo: p.pseudo, photoUrl: p.photoUrl, roomId: p.roomId, alive: true, connected: p.connected, tag: null };
+    }
     const pub: PublicPlayer = {
       id: p.id,
       pseudo: p.pseudo,
@@ -68,13 +88,19 @@ const publicStep = (s: GameState): PublicStep | null =>
 
 const announcements = (s: GameState, limit = 30): Announcement[] => {
   // Une mort annulée par le MJ (« Ressusciter ») n'est plus annoncée, et son rôle n'est plus montré.
+  const held = isDawnHeld(s);
+  const dawnSeq = held ? ([...s.log].reverse().find((e) => e.type === 'dawn')?.seq ?? Infinity) : Infinity;
   const revivedAt = new Map<string, number>();
   for (const e of s.log) if (e.type === 'revive') revivedAt.set(e.payload.playerId as string, e.seq);
   return s.log
     .filter((e) => e.visibility.to === 'all' && PUBLIC_ANNOUNCEMENTS.has(e.type))
     .filter((e) => !(e.type === 'death' && (revivedAt.get(e.payload.playerId as string) ?? -1) > e.seq))
+    // Aube retenue : ni les morts, ni le grognement, ni la liste de l'annonce ne sont encore publics.
+    .filter((e) => !(held && e.seq > dawnSeq && (e.type === 'death' || e.type === 'bear.growl')))
     .slice(-limit)
-    .map(({ seq, type, payload, at }) => ({ seq, type, payload, at }));
+    .map(({ seq, type, payload, at }) =>
+      held && type === 'dawn' && seq === dawnSeq ? { seq, type, payload: { ...payload, deaths: [], held: true }, at } : { seq, type, payload, at },
+    );
 };
 
 const timer = (s: GameState) => ({ deadline: s.deadline, paused: s.pausedRemaining !== null, remaining: s.pausedRemaining });
@@ -126,6 +152,9 @@ export interface PlayerView {
   players: PublicPlayer[];
   rooms: Room[];
   announcements: Announcement[];
+  /** L'aube est retenue : le MJ n'a pas encore lancé l'annonce des morts. */
+  dawnHeld: boolean;
+  cue: ActiveCue | null;
   winner: Winner | null;
 }
 
@@ -185,7 +214,7 @@ export function playerView(engine: Engine, s: GameState, id: PlayerId): PlayerVi
     me: {
       id,
       pseudo: p.pseudo,
-      alive: p.alive,
+      alive: p.alive || heldDead(s).has(id),
       canVote: p.canVote,
       roomId: p.roomId,
       role: role ? { id: role.id, name: role.name, description: role.description, team: role.team } : null,
@@ -200,6 +229,8 @@ export function playerView(engine: Engine, s: GameState, id: PlayerId): PlayerVi
     players: publicPlayers(s),
     rooms: s.config.rooms,
     announcements: announcements(s),
+    dawnHeld: isDawnHeld(s),
+    cue: activeCue(s),
     winner: s.winner,
   };
 }
@@ -217,6 +248,8 @@ export interface PlanView {
   rooms: Room[];
   players: PublicPlayer[];
   announcements: Announcement[];
+  dawnHeld: boolean;
+  cue: ActiveCue | null;
   winner: Winner | null;
 }
 
@@ -232,21 +265,53 @@ export function planView(s: GameState): PlanView {
     rooms: s.config.rooms,
     players: publicPlayers(s),
     announcements: announcements(s),
+    dawnHeld: isDawnHeld(s),
+    cue: activeCue(s),
     winner: s.winner,
   };
 }
 
 // --- Spectateurs (téléphones des morts, TV quand aucun vivant n'est au salon) ---
 
+/** Joueur en miniature, pour l'écran du salon. */
+export interface Face {
+  id: PlayerId;
+  pseudo: string;
+  photoUrl: string | null;
+}
+
+/**
+ * Ce que montre la TV quand des vivants descendent au salon (loups, Sorcière…) : uniquement ce que
+ * ces acteurs ont le droit de voir. Livré au seul écran ouvert avec le jeton du MJ.
+ */
+export interface SalonInfo {
+  stepKey: string;
+  defId: string;
+  label: string;
+  actors: Face[];
+  /** Mémoire propre au rôle de chaque acteur (potions déjà utilisées…). */
+  actorStates: Record<PlayerId, Record<string, unknown>>;
+  /** Cibles possibles par type d'action (étapes saisies par le MJ). */
+  targets: Record<string, Face[]>;
+  /** Choix déjà saisis par le MJ. */
+  actions: { type: string; targetId: PlayerId | null }[];
+  /** Victimes désignées cette nuit (visibles de la Sorcière). */
+  victims: (Face & { final: boolean })[];
+  cue: ActiveCue | null;
+}
+
 export interface SpectatorView {
   kind: 'spectators';
+  salon: SalonInfo | null;
+  dawnHeld: boolean;
+  cue: ActiveCue | null;
   /** La TV n'affiche cette vue que si `tvAllowed` ; sinon elle repasse au plan public. */
   tvAllowed: boolean;
   status: GameState['status'];
   phase: Phase;
   dayNumber: number;
   nightNumber: number;
-  step: { key: string; label: string; phase: Phase; sub: 'act' | 'return'; actors: PlayerId[] } | null;
+  step: { key: string; label: string; publicLabel: string; phase: Phase; sub: 'act' | 'return'; actors: PlayerId[] } | null;
   timer: ReturnType<typeof timer>;
   rooms: Room[];
   players: (PublicPlayer & { roleId: string | null; loverId: PlayerId | null; locationId: string | null })[];
@@ -260,15 +325,34 @@ export interface SpectatorView {
 export function spectatorView(engine: Engine, s: GameState): SpectatorView {
   const def = engine.stepDef(s);
   const tvAllowed = s.status === 'running' && s.phase === 'night' && !!def && !def.livingInLobby;
+  const face = (id: PlayerId): Face => ({ id, pseudo: player(s, id).pseudo, photoUrl: player(s, id).photoUrl });
+  let salon: SalonInfo | null = null;
+  if (s.status === 'running' && s.step && def?.livingInLobby && s.step.sub === 'act') {
+    const types = s.step.input === 'mj' ? engine.availableActionTypes(s, 'mj') : [];
+    salon = {
+      stepKey: s.step.key,
+      defId: s.step.defId,
+      label: s.step.publicLabel,
+      actors: s.step.actors.map(face),
+      actorStates: Object.fromEntries(s.step.actors.map((a) => [a, { ...player(s, a).roleState }])),
+      targets: Object.fromEntries(types.map((t) => [t, engine.targetsFor(s, 'mj', t).map(face)])),
+      actions: s.step.actions.map((a) => ({ type: a.type, targetId: a.targetId ?? null })),
+      victims: s.pendingDeaths.map((d) => ({ ...face(d.playerId), final: d.final })),
+      cue: activeCue(s),
+    };
+  }
   return {
     kind: 'spectators',
+    salon,
+    dawnHeld: isDawnHeld(s),
+    cue: activeCue(s),
     tvAllowed,
     status: s.status,
     phase: s.phase,
     dayNumber: s.dayNumber,
     nightNumber: s.nightNumber,
     step: s.step
-      ? { key: s.step.key, label: s.step.label, phase: s.step.phase, sub: s.step.sub, actors: [...s.step.actors] }
+      ? { key: s.step.key, label: s.step.label, publicLabel: s.step.publicLabel, phase: s.step.phase, sub: s.step.sub, actors: [...s.step.actors] }
       : null,
     timer: timer(s),
     rooms: s.config.rooms,
@@ -296,6 +380,8 @@ export interface MjView {
   /** Carte des lieux : où est chacun, déplacement de la Voyante compris. */
   map: Record<PlayerId, string | null>;
   mjStep: { key: string; label: string; actionTypes: string[]; targets: Record<string, string[]> } | null;
+  /** Animations que le MJ peut lancer maintenant. */
+  stage: { canArrive: boolean; canReveal: boolean };
 }
 
 export function mjView(engine: Engine, s: GameState): MjView {
@@ -315,5 +401,9 @@ export function mjView(engine: Engine, s: GameState): MjView {
     configErrors: s.status === 'lobby' ? engine.validateConfig(s) : [],
     map: Object.fromEntries(allPlayers(s).map((p) => [p.id, s.locations[p.id] ?? p.roomId])),
     mjStep,
+    stage: {
+      canArrive: s.status === 'running' && !!s.step && s.step.sub === 'act' && !!engine.stepDef(s)?.livingInLobby,
+      canReveal: isDawnHeld(s),
+    },
   };
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { gameExists, tokens, useGame } from '../net';
+import { BrandBar, Signature } from '../brand';
 import { compressSelfie } from '../photo';
 
 export function Join() {
@@ -25,13 +26,15 @@ export function Join() {
   if (!checked)
     return (
       <main>
-        <h1>Rejoindre une partie</h1>
+        <BrandBar />
+        <h1>🎟️ Rejoindre une partie</h1>
         <label htmlFor="code">Code de la partie</label>
         <div className="row">
           <input id="code" value={code} maxLength={6} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} />
           <button onClick={check} disabled={code.trim().length !== 6}>Continuer</button>
         </div>
         {notFound && <div className="error">Aucune partie avec ce code.</div>}
+        <Signature />
       </main>
     );
   return <JoinForm code={checked} />;
@@ -58,14 +61,15 @@ function JoinForm({ code }: { code: string }) {
 
   return (
     <main>
-      <h1>Partie {code}</h1>
+      <BrandBar />
+      <h1>🐺 Partie {code}</h1>
       {status && status !== 'lobby' ? (
         <div className="error">La partie a déjà commencé.</div>
       ) : (
         <>
-          <label htmlFor="pseudo">Ton pseudo</label>
+          <label htmlFor="pseudo">✏️ Ton pseudo</label>
           <input id="pseudo" value={pseudo} maxLength={20} onChange={(e) => setPseudo(e.target.value)} />
-          <label>Ton selfie</label>
+          <label>🤳 Ton selfie</label>
           <div className="row">
             {photo ? <img className="avatar" src={photo} alt="" /> : <div className="avatar" />}
             <input type="file" accept="image/*" capture="user" onChange={(e) => onFile(e.target.files?.[0])} />
@@ -78,12 +82,13 @@ function JoinForm({ code }: { code: string }) {
                 game.send({ t: 'join', pseudo: pseudo.trim(), photo });
               }}
             >
-              Rejoindre
+              Rejoindre 🚪
             </button>
           </p>
           {game.error && <div className="error">{game.error.message}</div>}
         </>
       )}
+      <Signature />
     </main>
   );
 }

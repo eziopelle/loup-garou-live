@@ -5,6 +5,8 @@ import { Link, useParams } from 'react-router';
 import { DURATION_LABELS, PHASE_LABELS, ROLES, actionLabel, roleName } from '../labels';
 import { fmt, tokens, useCountdown, useGame } from '../net';
 import { winnerText } from '../components';
+import { BrandBar } from '../brand';
+import { roleEmoji } from '../roles';
 import { clock, journalLines, journalText } from '../journal';
 
 export function Mj() {
@@ -24,13 +26,12 @@ export function Mj() {
 
   return (
     <main>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1>Partie <span className="big">{code}</span></h1>
-        <span><span className={`dot ${game.connected ? '' : 'off'}`} />{PHASE_LABELS[s.phase] ?? s.phase}</span>
-      </div>
+      <BrandBar right={<span className="muted small"><span className={`dot ${game.connected ? '' : 'off'}`} />{PHASE_LABELS[s.phase] ?? s.phase}</span>} />
+      <h1>🎲 Partie <span className="big">{code}</span></h1>
       <div className="row">
-        <a className="button secondary" href={`/plan/${code}`} target="_blank" rel="noreferrer">Ouvrir le plan (TV)</a>
-        <a className="button secondary" href={`/spectateurs/${code}`} target="_blank" rel="noreferrer">Ouvrir la vue spectateurs</a>
+        <a className="button secondary" href={`/plan/${code}`} target="_blank" rel="noreferrer">🗺️ Plan public (TV)</a>
+        <a className="button secondary" href={`/tv/${code}`} target="_blank" rel="noreferrer">🎬 TV du salon (mise en scène)</a>
+        <a className="button secondary" href={`/spectateurs/${code}`} target="_blank" rel="noreferrer">👀 Vue spectateurs</a>
       </div>
       {game.error && <div className="error">{game.error.message}</div>}
       {s.status === 'lobby' ? <Lobby v={v} code={code} cmd={game.cmd} /> : <Running v={v} cmd={game.cmd} journal={game.journal} code={code} />}
@@ -206,6 +207,24 @@ function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => vo
           </div>
         )}
       </div>
+      {running && (v.stage.canReveal || v.stage.canArrive) && (
+        <div className="card stage-panel">
+          <h2 style={{ marginTop: 0 }}>🎬 Mise en scène</h2>
+          <p className="muted small">À lancer quand tout le monde est prêt devant la TV du salon (ouverte avec « TV du salon »).</p>
+          <div className="row">
+            {v.stage.canArrive && (
+              <button onClick={() => cmd({ type: 'mj.cue', kind: 'arrive' })}>
+                {s.step?.defId === 'witch.potions' ? '🧪 La sorcière est arrivée : lancer l’animation' : '🐺 Les loups sont arrivés : lancer l’animation'}
+              </button>
+            )}
+            {v.stage.canReveal && (
+              <button onClick={() => cmd({ type: 'mj.cue', kind: 'dawn.reveal' })}>
+                🌅 Tous les villageois sont là : révéler la nuit
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {s.step?.defId === 'vote' && <VotePanel v={v} />}
       {s.step?.defId === 'tie' && <TiePanel v={v} cmd={cmd} />}
       {s.step && s.status === 'running' && !['vote', 'tie'].includes(s.step.defId) && <StepPanel v={v} cmd={cmd} />}
@@ -218,7 +237,7 @@ function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => vo
             return (
               <tr key={id} style={{ opacity: p.alive ? 1 : 0.45 }}>
                 <td><span className={`dot ${p.connected ? '' : 'off'}`} />{p.pseudo}</td>
-                <td>{roleName(p.roleId)}</td>
+                <td>{roleEmoji(p.roleId)} {roleName(p.roleId)}</td>
                 <td>{roomName(p.roomId)}</td>
                 <td>{roomName(v.map[id] ?? null)}</td>
                 <td>{p.alive ? 'vivant' : 'mort'}</td>

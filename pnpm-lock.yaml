@@ -38,6 +38,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource/montserrat':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/montserrat-alternates':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/montserrat-subrayada':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@lg/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -813,6 +822,15 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/montserrat-alternates@5.3.1':
+    resolution: {integrity: sha512-hPJcNM9wAdCMjvESPpbVVGma8pizFET9tb7btvbzxrdPjoSgE7f8PJccuezosY5JUf3XXQB9KcVAccX3Z0IqgQ==}
+
+  '@fontsource/montserrat-subrayada@5.3.1':
+    resolution: {integrity: sha512-EyNKw7cxdtRgPGSSBkrzoqCpY5PDu+knWxdljPJa0/8PdnRHSdyVDnFIpXqifWjTu96iyf80+P7fkCw/Qjs4bQ==}
+
+  '@fontsource/montserrat@5.3.1':
+    resolution: {integrity: sha512-VdIu3cnNYsyqT7MNt6IV9vLdSjFnoI+ZoZwSoY6Rs28fWKsd9kZ76JcwE2i9ONC98Tkadvrhjy838WMnGa+NwQ==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -3583,6 +3601,12 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/montserrat-alternates@5.3.1': {}
+
+  '@fontsource/montserrat-subrayada@5.3.1': {}
+
+  '@fontsource/montserrat@5.3.1': {}
 
   '@img/colour@1.1.0': {}
 

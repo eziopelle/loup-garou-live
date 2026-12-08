@@ -269,7 +269,16 @@ describe('Lobby (M2)', () => {
         }
       }
     }
+    // Aube retenue : ni la vue ni les signaux ne disent encore qui est mort.
+    expect(victim.sock.lastView().me.alive).toBe(true);
+    const publicSignals = (p: { sock: FakeSocket }) => p.sock.inbox.filter((m) => m.t === 'signal') as any[];
+    expect(phones.some((p) => publicSignals(p).some((m) => m.type === 'death'))).toBe(false);
+    const dawnSignal = publicSignals(phones[0]!).find((m) => m.type === 'dawn');
+    expect(dawnSignal.payload.deaths).toEqual([]);
+    // Le MJ lance l'annonce : la mort apparaît partout.
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.cue', kind: 'dawn.reveal' } });
     expect(victim.sock.lastView().me.alive).toBe(false);
+    expect(publicSignals(phones[0]!).some((m) => m.type === 'cue')).toBe(true);
   });
 
   it('une partie complète jusqu’à la victoire d’un camp, avec égalité et second tour', () => {

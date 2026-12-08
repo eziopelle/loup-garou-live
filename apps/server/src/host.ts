@@ -1,6 +1,7 @@
 import {
   createEngine,
   createGame,
+  isDawnHeld,
   mjView,
   planView,
   playerView,
@@ -258,14 +259,21 @@ export class GameHost {
   /** Signaux temps réel (vibration, timer, annonces), envoyés aux seuls destinataires prévus. */
   private dispatchSignals(events: GameEvent[]) {
     const s = this.state();
+    // Aube retenue : les morts et le grognement n'existent pas encore pour les joueurs et la TV.
+    // Ils apparaîtront dans leurs vues quand le MJ lancera l'annonce (le serveur ne les rejoue pas).
+    const held = isDawnHeld(s);
     for (const e of events) {
-      const msg: ServerMessage = { t: 'signal', seq: e.seq, type: e.type, payload: e.payload, at: e.at };
+      const secretUntilCue = held && (e.type === 'death' || e.type === 'bear.growl');
+      const payload =
+        held && e.type === 'dawn' ? { ...e.payload, deaths: [], held: true } : e.payload;
+      const msg: ServerMessage = { t: 'signal', seq: e.seq, type: e.type, payload, at: e.at };
       // Le MJ reçoit aussi la visibilité : son journal dit à qui chaque information est allée.
       const forMj: ServerMessage = { ...msg, visibility: e.visibility };
       for (const sock of this.env.sockets()) {
         const id = sock.identity();
         if (!id || !this.canSee(s, id, e)) continue;
-        this.send(sock, id.kind === 'mj' ? forMj : msg);
+        if (id.kind === 'mj') this.send(sock, { ...forMj, payload: e.payload });
+        else if (!secretUntilCue) this.send(sock, msg);
       }
     }
   }

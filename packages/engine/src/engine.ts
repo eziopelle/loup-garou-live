@@ -144,7 +144,8 @@ export function createGame(opts: { id: string; code: string; config?: Partial<Ga
     vote: null,
     voteRestriction: null,
     locations: {},
-    flags: { villagePowersLost: false },
+    flags: { villagePowersLost: false, dawnHold: false },
+    cue: null,
     rngState: 1,
     stepSeq: 0,
     eventSeq: 0,
@@ -368,6 +369,8 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
 
   function startDawn(s: GameState, ctx: EngineCtx) {
     s.dayNumber += 1;
+    s.flags.dawnHold = true;
+    s.cue = null;
     const deaths = s.pendingDeaths.slice();
     s.pendingDeaths = [];
     s.locations = {};
@@ -894,6 +897,25 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
           p.revealedRole = null;
           emit(s, at, out, 'revive', { playerId: p.id }, { to: 'all' });
         }
+        return;
+      }
+      case 'mj.cue': {
+        requireRunning(s);
+        const st = s.step;
+        if (!st) fail('NO_STEP', 'Aucune étape en cours');
+        if (cmd.kind === 'dawn.reveal') {
+          if (st.defId !== 'dawn') fail('INVALID_ACTION', "Il n'y a rien à annoncer pour l'instant");
+          s.flags.dawnHold = false;
+          // Laisse le temps à l'animation avant le vote.
+          const minimum = 40_000;
+          if (s.pausedRemaining !== null) s.pausedRemaining = Math.max(s.pausedRemaining, minimum);
+          else if (s.deadline !== null) s.deadline = Math.max(s.deadline, at + minimum);
+          emit(s, at, out, 'timer', { key: st.key, deadline: s.deadline, paused: s.pausedRemaining !== null }, { to: 'all' });
+        } else if (!stepEntry(st.defId).def.livingInLobby || st.sub !== 'act') {
+          fail('INVALID_ACTION', "Cette étape n'a pas d'animation d'arrivée");
+        }
+        emit(s, at, out, 'cue', { kind: cmd.kind, stepKey: st.key }, { to: 'all' });
+        s.cue = { kind: cmd.kind, stepKey: st.key, seq: s.eventSeq, at };
         return;
       }
       case 'dead.chat': {
