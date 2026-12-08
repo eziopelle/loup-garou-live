@@ -1,4 +1,4 @@
-import type { RoleDefinition } from '../definitions.js';
+import { PRE_DAWN_LABEL, type RoleDefinition } from '../definitions.js';
 import { alivePlayers, alivePlayersWithRole, player, roomOf } from '../helpers.js';
 
 export const cupid: RoleDefinition = {
@@ -54,7 +54,7 @@ export const cupid: RoleDefinition = {
     {
       id: 'cupid.return',
       label: "L'amoureux regagne sa chambre",
-      publicLabel: 'La nuit se termine',
+      publicLabel: PRE_DAWN_LABEL,
       phase: 'night',
       actors: (_s, d) => [d.mover as string],
       act: 'loversReturn',

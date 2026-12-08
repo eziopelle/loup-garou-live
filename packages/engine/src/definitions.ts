@@ -46,6 +46,12 @@ export interface EngineCtx {
   random(): number;
 }
 
+/**
+ * Étiquette publique des retours dans les chambres juste avant l'aube (amoureux, Voyante) : volontairement
+ * vague, pour ne trahir ni qui bouge ni pourquoi.
+ */
+export const PRE_DAWN_LABEL = 'Le jour va bientôt se lever';
+
 export type TargetKind = 'player' | 'room';
 
 export interface StepDefinition {

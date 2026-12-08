@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { playerView } from '../src/index.js';
+import { PRE_DAWN_LABEL, planView, playerView } from '../src/index.js';
 import { Game, engine } from './helpers.js';
 
 const roomNumber = (g: Game, id: string) =>
@@ -363,5 +363,46 @@ describe('Renard', () => {
     const st = g.state.playersById[foxId]!.roleState as { sniff: { rooms: string[]; found: boolean } };
     expect(st.sniff.rooms).toEqual(['r1', 'r3', 'r5']);
     expect(st.sniff.found).toBe(true);
+  });
+});
+
+describe('Retours avant l’aube', () => {
+  it('la Voyante reste dans la pièce visitée, puis a 30 s pour rentrer, après l’amoureux ; le public ne voit qu’un message vague', () => {
+    const g = Game.started(8, { werewolf: 2, cupid: 1, seer: 1, villager: 4 });
+    const cupid = g.one('cupid');
+    const seer = g.one('seer');
+    g.until('cupid.pair');
+    const [a, b] = g.others(cupid, seer) as [string, string];
+    g.ok({ type: 'player.action', playerId: cupid, actionType: 'pair', targetIds: [a, b] });
+    g.until('seer.visit');
+    const room = engine.targetsFor(g.state, seer, 'visit')[0]!;
+    g.ok({ type: 'player.action', playerId: seer, actionType: 'visit', targetId: room });
+    g.until('wolves.kill');
+    expect(g.state.locations[seer]).toBe(room);
+    const order: string[] = [];
+    while (g.state.phase === 'night') {
+      if (g.state.step?.sub === 'act') {
+        order.push(g.stepId!);
+        if (g.stepId!.endsWith('.return')) {
+          expect(g.state.deadline! - g.now).toBe(30_000);
+          expect(g.state.step.publicLabel).toBe(PRE_DAWN_LABEL);
+          expect(planView(g.state).step?.label).toBe(PRE_DAWN_LABEL);
+        }
+      }
+      g.finishSub();
+    }
+    expect(order.slice(-2)).toEqual(['cupid.return', 'seer.return']);
+    expect(g.state.locations[seer]).toBeUndefined();
+  });
+
+  it('sans visite, pas de retour pour la Voyante', () => {
+    const g = Game.started(6, { werewolf: 2, seer: 1, villager: 3 });
+    const order: string[] = [];
+    g.until('seer.visit');
+    while (g.state.phase === 'night') {
+      if (g.state.step?.sub === 'act') order.push(g.stepId!);
+      g.finishSub();
+    }
+    expect(order).not.toContain('seer.return');
   });
 });

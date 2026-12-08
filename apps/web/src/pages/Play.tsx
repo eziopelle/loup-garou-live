@@ -1,5 +1,5 @@
-import type { PlayerView, SpectatorView, TargetOption } from '@lg/engine';
-import { Check, ClockCounterClockwise, Ghost, HandTap, Heart, MapPin, MapTrifold, MoonStars, Pause, Couch, ShieldCheck, Television, UsersThree } from '@phosphor-icons/react';
+import { PRE_DAWN_LABEL, type PlayerView, type SpectatorView, type TargetOption } from '@lg/engine';
+import { Check, ClockCounterClockwise, Ghost, HandTap, Heart, MapPin, MapTrifold, MoonStars, Pause, Couch, ShieldCheck, SunHorizon, Television, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Avatar, Logo, Signature } from '../brand';
@@ -128,6 +128,15 @@ function Lobby({ v, leave }: { v: View; leave: () => void }) {
 /** Écran neutre : rien ne distingue un joueur réveillé d'un autre pour quelqu'un qui regarderait. */
 function Neutral({ v }: { v: View }) {
   const night = v.phase === 'night' || v.phase === 'launch' || v.phase === 'return';
+  if (v.phase === 'night' && v.step?.label === PRE_DAWN_LABEL) {
+    return (
+      <div className="neutral is-night">
+        <span className="neutral-icon"><SunHorizon /></span>
+        <p className="neutral-title">{PRE_DAWN_LABEL}…</p>
+        <p className="muted">Ne bouge pas de ta pièce, garde les yeux fermés.</p>
+      </div>
+    );
+  }
   return (
     <div className={`neutral ${night ? 'is-night' : ''}`}>
       <span className="neutral-icon">{night ? <MoonStars /> : <Couch />}</span>

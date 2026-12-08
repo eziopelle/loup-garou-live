@@ -9,6 +9,7 @@ export const DURATION_LABELS: Record<DurationKey, string> = {
   loversMeet: 'Amoureux : se retrouver',
   loversReturn: "Amoureux : retour (fin de 1re nuit)",
   seer: 'Voyante',
+  seerReturn: 'Voyante : regagner sa pièce avant l’aube',
   fox: 'Renard : flairer trois pièces',
   guard: 'Salvateur : protéger une pièce',
   wolves: 'Loups : descendre et choisir',
