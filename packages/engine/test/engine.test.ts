@@ -187,6 +187,30 @@ describe('Jour et vote', () => {
     expect(planView(g.state).voteHistory).toHaveLength(1);
   });
 
+  it('vote secret : débat sans vote, courte fenêtre pour voter, puis tout est dévoilé', () => {
+    const g = Game.started(6, BASIC);
+    g.state.config.secretVote = true; // réglé au lobby en vrai (mj.config)
+    g.until('vote');
+    const [a, b] = g.state.vote!.voters as [string, string];
+    // Pendant le débat, le vote est fermé.
+    expect(g.err({ type: 'player.vote', playerId: a, targetId: b })).toBe('VOTE_CLOSED');
+    expect(playerView(engine, g.state, a).vote!.open).toBe(false);
+    g.finishSub();
+    expect(g.state.step!.sub).toBe('return');
+    expect(g.state.deadline! - g.now).toBe(20_000);
+    expect(engine.durationKey(g.state)).toBe('ballot');
+    g.ok({ type: 'player.vote', playerId: a, targetId: b });
+    // Personne ne voit le bulletin : ni la TV, ni les spectateurs.
+    const live = planView(g.state).vote!;
+    expect(live.secret).toBe(true);
+    expect(live.ballots).toEqual({});
+    expect(live.votedCount).toBe(1);
+    expect(spectatorView(engine, g.state).vote!.ballots).toEqual({});
+    g.finishSub();
+    // Le vote fini, tout est dévoilé dans l'historique.
+    expect(planView(g.state).voteHistory.at(-1)!.ballots[a]).toBe(b);
+  });
+
   it('égalité : le MJ relance un second tour limité aux ex aequo, puis tranche', () => {
     const g = Game.started(6, BASIC);
     g.until('vote');

@@ -63,7 +63,7 @@ export interface StepDefinition {
   /** Si vrai, l'étape a lieu même sans acteur (aube, vote...). */
   runsWithoutActors?: boolean;
   act: DurationKey | ((s: GameState, data: Record<string, unknown>) => number);
-  ret?: DurationKey;
+  ret?: DurationKey | ((s: GameState, data: Record<string, unknown>) => number);
   input: 'mj' | 'player' | 'none';
   /** Types d'action possibles. Défaut : ['choose']. */
   actionTypes?: string[];

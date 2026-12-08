@@ -33,6 +33,7 @@ export const DURATION_KEYS = [
   'hunter',
   'vote',
   'revote',
+  'ballot',
   'tieDecision',
   'reveal',
   'scapegoat',
@@ -46,6 +47,8 @@ export interface GameConfig {
   rooms: Room[];
   roleCounts: Record<string, number>;
   durations: Durations;
+  /** Vote secret : pas de vote en direct ; à la fin du débat, chacun a quelques secondes pour voter, puis tout est dévoilé. */
+  secretVote?: boolean;
 }
 
 export type DeathCause =

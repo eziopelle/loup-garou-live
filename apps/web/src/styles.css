@@ -417,3 +417,12 @@ main.phone > .cardwrap { flex: 0 0 auto; }
 .vb-blank { font-size: .85rem; flex: 0 0 auto; }
 .vb-grid { align-content: center; }
 .vb-card { max-height: clamp(260px, 48vh, 540px); }
+
+/* Vote secret */
+.vote-banner { padding: 10px 12px; border-left: 4px solid var(--accent); background: rgba(236, 220, 163, .1); border-radius: var(--r-sm); margin: 0 0 10px; }
+.vote-banner.hot { border-color: var(--danger); background: rgba(234, 91, 78, .16); animation: blink 1.2s steps(2) 3; }
+.card.ballot-open { border-top-color: var(--danger); }
+.vb-secret { flex: 0 0 auto; text-align: center; font-weight: 800; font-size: clamp(1rem, 2vw, 1.8rem); padding: 10px; border: 1px dashed var(--hair); border-radius: var(--r-sm); color: var(--accent); }
+.voteboard.secret .vb-card { animation: none; }
+/* Dévoilement : chaque bulletin apparaît à son tour */
+.voteboard.reveal .vb-mini, .voteboard.reveal .vb-count, .voteboard.reveal .vb-status li { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1) both; }

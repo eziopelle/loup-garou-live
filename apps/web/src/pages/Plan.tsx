@@ -55,7 +55,10 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
   const running = v.status === 'running';
   const dark = ['launch', 'night', 'return'].includes(v.phase) && running;
   const sun = useSunrise(v.phase, v.status);
-  const liveVote = running && v.phase === 'vote' && v.step?.key.endsWith(':vote') ? v.vote : null;
+  const liveVote = running && v.vote ? v.vote : null;
+  // Juste après le vote (égalité, révélation, retour aux chambres) : on dévoile qui a voté qui.
+  const lastVote = v.voteHistory.at(-1);
+  const voteResult = running && !liveVote && lastVote && lastVote.day === v.dayNumber && !['night', 'launch', 'dawn'].includes(v.phase) ? lastVote : undefined;
   const dawnStage = running && v.phase === 'dawn' && (v.dawnHeld || v.cue?.kind === 'dawn.reveal');
   const { deaths, growl } = deathsOfDawn(v.announcements, v.players);
   const title = `${PHASE_LABELS[v.phase] ?? v.phase}${v.phase === 'night' || v.phase === 'launch' ? (v.nightNumber ? ` ${v.nightNumber}` : '') : v.dayNumber ? ` · jour ${v.dayNumber}` : ''}`;
@@ -68,7 +71,7 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
           <Logo size={64} glow />
           <div style={{ flex: 1 }}>
             <h1>{title}</h1>
-            {v.step && <div className="step-label">{v.step.label}{v.step.sub === 'return' ? ' · retour' : ''}</div>}
+            {v.step && <div className="step-label">{v.step.label}{v.step.sub === 'return' ? (v.step.key.endsWith(':vote') ? ' · 🤫 à vous de voter' : ' · retour') : ''}</div>}
           </div>
           {running && <div className={`timer big-timer ${v.timer.paused ? 'is-paused' : ''}`}>{v.timer.paused ? '⏸ ' : ''}{fmt(left)}</div>}
         </header>
@@ -78,10 +81,11 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
         {v.status === 'lobby' && <LobbyBoard code={code} players={v.players} />}
         {v.status === 'over' && <GameOver winner={v.winner} players={v.players} />}
         {liveVote && <VoteBoard players={v.players} vote={liveVote} />}
-        {['tie', 'vote', 'reveal', 'reaction'].includes(v.phase) && running && !liveVote && <DayAnnouncements announcements={v.announcements} players={v.players} />}
+        {voteResult && <VoteBoard key={`${voteResult.day}:${voteResult.round}`} players={v.players} record={voteResult} />}
+        {['tie', 'vote', 'reveal', 'reaction'].includes(v.phase) && running && !liveVote && !voteResult && <DayAnnouncements announcements={v.announcements} players={v.players} />}
         {v.phase === 'dawn' && running && !dawnStage && <DayAnnouncements announcements={v.announcements} players={v.players} />}
 
-        {v.status !== 'lobby' && !liveVote && (
+        {v.status !== 'lobby' && !liveVote && !voteResult && (
           <>
             <div className="tv-stats"><span>🙂 <b>{alive}</b> vivant{alive > 1 ? 's' : ''}</span><span>💀 <b>{v.players.length - alive}</b> mort{v.players.length - alive > 1 ? 's' : ''}</span></div>
             <HouseMap rooms={v.rooms} mode="tv" players={v.players.map((p) => ({ id: p.id, pseudo: p.pseudo, photoUrl: p.photoUrl, alive: p.alive, roomId: p.roomId }))} />

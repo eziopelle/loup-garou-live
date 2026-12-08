@@ -56,6 +56,7 @@ export function Play() {
           ) : (
             <>
               <DawnOrDay v={v} />
+              <LastVote v={v} />
               {v.phase === 'launch' && <RolePanel v={v} />}
               {!v.me.alive && !v.myStep ? (
                 <Dead v={v} cmd={game.cmd} />
@@ -261,16 +262,25 @@ function MyStep({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
 function Vote({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
   const vote = v.vote!;
   const name = (id: string) => v.players.find((p) => p.id === id)?.pseudo ?? '?';
+  // Vote secret : un signal sonore quand la fenêtre de vote s'ouvre.
+  useEffect(() => {
+    if (vote.secret && vote.open) play('voteStart');
+  }, [vote.secret, vote.open]);
+  const title = vote.round === 2 ? 'Second tour : départagez les ex aequo' : 'Vote du village';
   return (
-    <div className="card">
-      <h2 style={{ marginTop: 0 }}>{vote.round === 2 ? 'Second tour : départagez les ex aequo' : 'Vote du village'}</h2>
+    <div className={`card ${vote.secret && vote.open ? 'ballot-open' : ''}`}>
+      <h2 style={{ marginTop: 0 }}>{title}{vote.secret ? ' 🤫' : ''}</h2>
+      {vote.secret && !vote.open && (
+        <p className="vote-banner">🗣️ <b>Débat en cours.</b> Le vote est secret : à la fin du timer, tu auras quelques secondes pour voter. Prépare ton choix !</p>
+      )}
+      {vote.secret && vote.open && <p className="vote-banner hot">⏱️ <b>Vote maintenant !</b> Personne ne voit ton choix avant la fin.</p>}
       {!vote.canVote ? (
         <p className="muted">Tu ne peux pas voter aujourd’hui.</p>
       ) : (
         <>
           <p>
             Ton vote : <strong>{vote.myBallot === undefined ? 'aucun' : vote.myBallot === null ? 'je ne vote contre personne' : name(vote.myBallot)}</strong>
-            <span className="muted"> · ✏️ tu peux le modifier jusqu’à la fin du timer</span>
+            {vote.open && <span className="muted"> · ✏️ tu peux le modifier jusqu’à la fin du timer</span>}
           </p>
           <div className="grid">
             {v.players.map((p) => {
@@ -279,7 +289,7 @@ function Vote({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
                 <button
                   key={p.id}
                   className={`vote-btn ${vote.myBallot === p.id ? '' : 'secondary'}`}
-                  disabled={!candidate}
+                  disabled={!candidate || !vote.open}
                   style={{ opacity: p.alive ? 1 : 0.35 }}
                   onClick={() => cmd({ type: 'player.vote', targetId: p.id })}
                 >
@@ -290,10 +300,22 @@ function Vote({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
             })}
           </div>
           <p>
-            <button className="secondary small" onClick={() => cmd({ type: 'player.vote', targetId: null })}>Ne voter contre personne</button>
+            <button className="secondary small" disabled={!vote.open} onClick={() => cmd({ type: 'player.vote', targetId: null })}>Ne voter contre personne</button>
           </p>
         </>
       )}
+    </div>
+  );
+}
+
+/** Juste après un vote : qui a voté qui (surtout utile après un vote secret). */
+function LastVote({ v }: { v: View }) {
+  const last = v.voteHistory.at(-1);
+  if (!last || last.day !== v.dayNumber || ['night', 'launch', 'dawn'].includes(v.phase) || v.vote) return null;
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>🗳️ Résultat du vote</h2>
+      <VoteHistory log={[last]} players={v.players} />
     </div>
   );
 }

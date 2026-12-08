@@ -146,6 +146,19 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
         </table>
       </div>
 
+      <h2>Vote</h2>
+      <div className="card">
+        <label className="inline" style={{ fontSize: '1rem', color: 'var(--text)' }}>
+          <input type="checkbox" checked={Boolean(s.config.secretVote)} onChange={(e) => config({ secretVote: e.target.checked })} />
+          🤫 On ne voit pas les votes en live
+        </label>
+        <p className="muted small" style={{ margin: '6px 0 0' }}>
+          {s.config.secretVote
+            ? `Le débat dure ${fmt(s.config.durations.vote * 1000)} sans vote. À la fin, chacun a ${s.config.durations.ballot ?? 20} s pour voter en secret, puis la TV dévoile qui a voté qui.`
+            : 'Décoché : la TV montre en direct qui vote contre qui, et chacun peut changer d’avis jusqu’à la fin du timer.'}
+        </p>
+      </div>
+
       <h2>Timers (secondes)</h2>
       <p className="muted small">Chaque timer que tu modifies devient le réglage par défaut de tes prochaines parties.</p>
       <div className="card">
@@ -209,7 +222,7 @@ function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => vo
       <div className={`card ${paused ? 'paused' : ''}`}>
         {paused && <p className="pause-banner">⏸ Partie en pause : le temps est figé pour tout le monde</p>}
         <p className="timer">{fmt(left)}</p>
-        <p>{s.step?.label ?? (s.status === 'over' ? winnerText(s.winner) : '')}{s.step?.sub === 'return' ? ' (retour)' : ''}</p>
+        <p>{s.step?.label ?? (s.status === 'over' ? winnerText(s.winner) : '')}{s.step?.sub === 'return' ? (s.step.defId === 'vote' ? ' · 🤫 fenêtre de vote secret' : ' (retour)') : s.step?.defId === 'vote' && s.step.returnDuration ? ' · 🗣️ débat (vote secret à la fin)' : ''}</p>
         {running && (
           <div className="row">
             {!paused ? (
@@ -226,7 +239,7 @@ function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => vo
               className="secondary"
               disabled={paused || !s.step}
               title={paused ? 'Reprends la partie avant de passer une étape' : undefined}
-              onClick={() => confirm(`Passer « ${s.step?.label} »${s.step?.sub === 'act' && s.step.returnDuration ? ' (le retour commence)' : ''} ?`) && cmd({ type: 'mj.control', op: 'skipStep' })}
+              onClick={() => confirm(`Passer « ${s.step?.label} »${s.step?.sub === 'act' && s.step.returnDuration ? (s.step.defId === 'vote' ? ' (la fenêtre de vote secret s’ouvre)' : ' (le retour commence)') : ''} ?`) && cmd({ type: 'mj.control', op: 'skipStep' })}
             >
               ⏭ Passer l’étape
             </button>
@@ -392,7 +405,8 @@ function VotePanel({ v }: { v: MjView }) {
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>{vote.round === 2 ? 'Second tour' : 'Vote'} : {Object.keys(vote.ballots).length}/{vote.voters.length} votes reçus</h2>
+      <h2 style={{ marginTop: 0 }}>{vote.round === 2 ? 'Second tour' : 'Vote'}{s.config.secretVote ? ' secret 🤫' : ''} : {Object.keys(vote.ballots).length}/{vote.voters.length} votes reçus</h2>
+      {s.config.secretVote && <p className="muted small">Toi seul vois les bulletins avant la fin du vote.</p>}
       <p>{sorted.map(([id, c]) => `${name(id)} : ${c}`).join(' · ') || 'Aucun vote pour l’instant.'}</p>
       <p className="muted">{vote.voters.filter((id) => !(id in vote.ballots)).map((id) => name(id)).join(', ') || 'Tout le monde a voté.'}{vote.voters.some((id) => !(id in vote.ballots)) ? ' n’ont pas encore voté.' : ''}</p>
     </div>

@@ -18,6 +18,7 @@ export const DEFAULT_DURATIONS: Durations = {
   hunter: 60,
   vote: 300,
   revote: 120,
+  ballot: 20,
   tieDecision: 120,
   reveal: 15,
   scapegoat: 60,
