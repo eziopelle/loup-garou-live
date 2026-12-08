@@ -20,6 +20,7 @@ export const DURATION_LABELS: Record<DurationKey, string> = {
   hunter: 'Chasseur : tirer',
   vote: 'Vote',
   revote: 'Second tour en cas d’égalité',
+  ballot: 'Vote secret : temps pour voter après le débat',
   tieDecision: 'Décision du MJ en cas d’égalité',
   reveal: 'Pause avant révélation (Servante)',
   scapegoat: 'Bouc émissaire : choisir les votants',

@@ -1,0 +1,3 @@
+Les sons sont générés par l'app (aucun fichier nécessaire).
+Pour utiliser de vrais enregistrements, dépose ici un fichier <nom>.mp3 : il remplace le son de synthèse.
+Noms : rooster (coq), drumroll (roulement de tambour), drum, sting, vote, change, voteStart, whoosh, gong, potion, wolf

@@ -2,6 +2,7 @@ import type { Announcement, PublicPlayer } from '@lg/engine';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ROLES, roleName } from './labels';
 import { FlipCard } from './roles';
+import { play } from './sound';
 
 /** Joue une suite de « moments » : renvoie le numéro du moment en cours, relancé quand `key` change. */
 export function useBeats(times: number[], key: unknown): number {
@@ -88,6 +89,17 @@ export function DeathReveal({ deaths, growl, seq, compact }: { deaths: Dead[]; g
   const idx = useBeats(beats.map((b) => b.at), seq);
   const beat = beats[Math.min(idx, beats.length - 1)]!;
   const d = beat.k !== undefined ? deaths[beat.k] : undefined;
+  // Bande-son : roulement de tambour, coup, accord menaçant, gong.
+  useEffect(() => {
+    const s: Partial<Record<Beat['t'], () => void>> = {
+      intro: () => play('drumroll'),
+      drum: () => play('drum'),
+      face: () => play('sting'),
+      role: () => play('gong'),
+      nobody: () => play('gong'),
+    };
+    s[beat.t]?.();
+  }, [idx, beat.t, seq]);
   const [flipped, setFlipped] = useState(false);
   useEffect(() => {
     setFlipped(false);

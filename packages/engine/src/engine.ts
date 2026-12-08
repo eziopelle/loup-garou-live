@@ -11,6 +11,7 @@ import type {
   AgendaItem,
   Command,
   DeathCause,
+  DurationKey,
   EngineError,
   ErrorCode,
   GameConfig,
@@ -76,6 +77,8 @@ function systemSteps(): StepDefinition[] {
       actors: (s) => s.vote?.voters ?? [],
       runsWithoutActors: true,
       act: (s, d) => (d.round === 2 ? s.config.durations.revote : s.config.durations.vote),
+      // Vote secret : le temps de débat ci-dessus, puis une courte fenêtre pour voter (la sous-étape « retour »).
+      ret: (s) => (s.config.secretVote ? (s.config.durations.ballot ?? 20) : 0),
       input: 'player',
       actionTypes: [],
       endsWhen: 'deadline',
@@ -142,6 +145,7 @@ export function createGame(opts: { id: string; code: string; config?: Partial<Ga
     pendingDeaths: [],
     deaths: [],
     vote: null,
+    voteLog: [],
     voteRestriction: null,
     locations: {},
     flags: { villagePowersLost: false, dawnHold: false },
@@ -168,6 +172,8 @@ export interface Engine {
   targetsFor(state: GameState, actor: PlayerId | 'mj', type: string): string[];
   availableActionTypes(state: GameState, actor: PlayerId | 'mj'): string[];
   stepDef(state: GameState): StepDefinition | null;
+  /** Réglage de durée de la sous-étape en cours. */
+  durationKey(state: GameState): DurationKey | null;
 }
 
 export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
@@ -341,9 +347,19 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
 
   // --- Étapes --------------------------------------------------------------
 
+  /** Réglage de durée qui pilote la sous-étape en cours (le MJ s'en sert pour mémoriser ses retouches). */
+  function durationKeyOf(s: GameState): DurationKey | null {
+    const st = s.step;
+    if (!st) return null;
+    const def = stepEntry(st.defId).def;
+    if (st.sub === 'return') return typeof def.ret === 'function' ? (st.defId === 'vote' ? 'ballot' : null) : (def.ret ?? null);
+    if (typeof def.act === 'string') return def.act;
+    return st.defId === 'vote' ? (st.data.round === 2 ? 'revote' : 'vote') : null;
+  }
+
   function durationOf(s: GameState, def: StepDefinition, data: Data) {
     const act = typeof def.act === 'function' ? def.act(s, data) : s.config.durations[def.act];
-    const ret = def.ret ? s.config.durations[def.ret] : 0;
+    const ret = typeof def.ret === 'function' ? def.ret(s, data) : def.ret ? s.config.durations[def.ret] : 0;
     return { act: Math.max(0, act), ret: Math.max(0, ret) };
   }
 
@@ -452,6 +468,7 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
       st.sub = 'return';
       s.deadline = at + st.returnDuration * 1000;
       emit(s, at, out, 'timer', { key: st.key, deadline: s.deadline, paused: false, sub: 'return' }, { to: 'all' });
+      if (st.defId === 'vote') emit(s, at, out, 'ballot.open', { key: st.key, seconds: st.returnDuration }, { to: 'all' });
       return;
     }
     finishStep(s, at, out);
@@ -483,7 +500,9 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
       if (!player(s, target).alive) continue;
       counts.set(target, (counts.get(target) ?? 0) + 1);
     }
-    ctx.emit('vote.tally', { day: v.day, round: v.round, ballots: v.ballots, counts: Object.fromEntries(counts) }, { to: 'all' });
+    const tally = Object.fromEntries(counts);
+    (s.voteLog ??= []).push({ day: v.day, round: v.round, ballots: { ...v.ballots }, counts: tally });
+    ctx.emit('vote.tally', { day: v.day, round: v.round, ballots: v.ballots, counts: tally }, { to: 'all' });
     if (counts.size === 0) {
       ctx.emit('vote.result', { eliminated: null }, { to: 'all' });
       return;
@@ -765,6 +784,7 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
         if (c.rooms) s.config.rooms = c.rooms.map((r) => ({ ...r }));
         if (c.roleCounts) s.config.roleCounts = { ...c.roleCounts };
         if (c.durations) s.config.durations = { ...s.config.durations, ...c.durations };
+        if (c.secretVote !== undefined) s.config.secretVote = Boolean(c.secretVote);
         emit(s, at, out, 'config', { config: s.config }, { to: 'all' });
         return;
       }
@@ -815,8 +835,9 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
         requireRunning(s);
         const st = s.step;
         if (s.pausedRemaining !== null && st?.defId === 'vote') fail('PAUSED', 'La partie est en pause');
-        if (!st || st.defId !== 'vote' || st.sub !== 'act' || s.deadline === null || at >= s.deadline)
-          fail('VOTE_CLOSED', 'Le vote est clos');
+        if (!st || st.defId !== 'vote' || s.deadline === null || at >= s.deadline) fail('VOTE_CLOSED', 'Le vote est clos');
+        if (st.sub !== (st.returnDuration > 0 ? 'return' : 'act'))
+          fail('VOTE_CLOSED', st.sub === 'act' ? 'Le vote secret ouvre à la fin du débat' : 'Le vote est clos');
         const v = s.vote!;
         const voter = getPlayer(s, cmd.playerId);
         if (!voter.alive || !voter.canVote || !v.voters.includes(voter.id)) fail('CANNOT_VOTE', 'Tu ne peux pas voter');
@@ -967,5 +988,6 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
     targetsFor,
     availableActionTypes,
     stepDef: (s) => (s.step ? stepEntry(s.step.defId).def : null),
+    durationKey: (s) => durationKeyOf(s),
   };
 }

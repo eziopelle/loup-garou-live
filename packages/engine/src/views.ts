@@ -1,6 +1,37 @@
 import type { Engine } from './engine.js';
 import { allPlayers, occupiedRooms, player, roomOf } from './helpers.js';
-import type { GameEvent, GameState, Phase, PlayerId, Room, Winner } from './types.js';
+import type { DurationKey, GameEvent, GameState, Phase, PlayerId, Room, VoteRecord, Winner } from './types.js';
+
+/** Historique public des votes terminés (c'est un vote à main levée). */
+const voteHistory = (s: GameState): VoteRecord[] => structuredClone(s.voteLog ?? []);
+
+/** Vote en cours, tel que la TV le montre en direct : qui a voté contre qui, au fur et à mesure. */
+export interface LiveVote {
+  round: 1 | 2;
+  candidates: PlayerId[];
+  voters: PlayerId[];
+  /** Vide pendant un vote secret : on ne voit personne voter avant la fin. */
+  ballots: Record<PlayerId, PlayerId | null>;
+  secret: boolean;
+  /** Vote secret : faux pendant le débat, vrai pendant la courte fenêtre de vote. Toujours vrai sinon. */
+  open: boolean;
+  votedCount: number;
+}
+/** Le vote se fait-il maintenant ? (vote secret : seulement pendant la fenêtre qui suit le débat) */
+const voteOpen = (s: GameState) => !!s.step && s.step.defId === 'vote' && s.step.sub === (s.step.returnDuration > 0 ? 'return' : 'act');
+export const liveVote = (s: GameState): LiveVote | null => {
+  if (!s.vote || s.step?.defId !== 'vote') return null;
+  const secret = Boolean(s.config.secretVote);
+  return {
+    round: s.vote.round,
+    candidates: [...s.vote.candidates],
+    voters: [...s.vote.voters],
+    ballots: secret ? {} : { ...s.vote.ballots },
+    secret,
+    open: voteOpen(s),
+    votedCount: Object.keys(s.vote.ballots).length,
+  };
+};
 
 /** Animation lancée par le MJ pour l'étape en cours (sinon null). */
 export interface ActiveCue {
@@ -148,7 +179,8 @@ export interface PlayerView {
     targetCount: number | 'any';
     targets: Record<string, TargetOption[]>;
   } | null;
-  vote: { round: 1 | 2; candidates: PlayerId[]; canVote: boolean; myBallot: PlayerId | null | undefined } | null;
+  vote: { round: 1 | 2; candidates: PlayerId[]; canVote: boolean; myBallot: PlayerId | null | undefined; secret: boolean; open: boolean } | null;
+  voteHistory: VoteRecord[];
   players: PublicPlayer[];
   rooms: Room[];
   announcements: Announcement[];
@@ -224,8 +256,9 @@ export function playerView(engine: Engine, s: GameState, id: PlayerId): PlayerVi
     },
     myStep,
     vote: v
-      ? { round: v.round, candidates: [...v.candidates], canVote: v.voters.includes(id) && p.alive, myBallot: v.ballots[id] }
+      ? { round: v.round, candidates: [...v.candidates], canVote: v.voters.includes(id) && p.alive, myBallot: v.ballots[id], secret: Boolean(s.config.secretVote), open: voteOpen(s) }
       : null,
+    voteHistory: voteHistory(s),
     players: publicPlayers(s),
     rooms: s.config.rooms,
     announcements: announcements(s),
@@ -239,6 +272,8 @@ export function playerView(engine: Engine, s: GameState, id: PlayerId): PlayerVi
 
 export interface PlanView {
   kind: 'plan';
+  vote: LiveVote | null;
+  voteHistory: VoteRecord[];
   status: GameState['status'];
   phase: Phase;
   dayNumber: number;
@@ -256,6 +291,8 @@ export interface PlanView {
 export function planView(s: GameState): PlanView {
   return {
     kind: 'plan',
+    vote: liveVote(s),
+    voteHistory: voteHistory(s),
     status: s.status,
     phase: s.phase,
     dayNumber: s.dayNumber,
@@ -317,6 +354,9 @@ export interface SpectatorView {
   players: (PublicPlayer & { roleId: string | null; loverId: PlayerId | null; locationId: string | null })[];
   pendingDeaths: GameState['pendingDeaths'];
   vote: GameState['vote'];
+  /** Le vote tel que la TV a le droit de le montrer (rien de secret). */
+  liveVote: LiveVote | null;
+  voteHistory: VoteRecord[];
   announcements: Announcement[];
   chat: { seq: number; playerId: PlayerId; text: string; at: number }[];
   winner: Winner | null;
@@ -361,7 +401,10 @@ export function spectatorView(engine: Engine, s: GameState): SpectatorView {
       return { ...pp, roleId: p.roleId, loverId: p.loverId, locationId: s.locations[p.id] ?? p.roomId };
     }),
     pendingDeaths: s.pendingDeaths.map((d) => ({ ...d })),
-    vote: s.vote ? structuredClone(s.vote) : null,
+    // Vote secret : même les spectateurs (morts) ne voient pas les bulletins avant la fin.
+    vote: s.vote ? { ...structuredClone(s.vote), ballots: s.config.secretVote ? {} : { ...s.vote.ballots } } : null,
+    liveVote: liveVote(s),
+    voteHistory: voteHistory(s),
     announcements: announcements(s),
     chat: s.log
       .filter((e: GameEvent) => e.type === 'dead.chat')
@@ -382,6 +425,8 @@ export interface MjView {
   mjStep: { key: string; label: string; actionTypes: string[]; targets: Record<string, string[]> } | null;
   /** Animations que le MJ peut lancer maintenant. */
   stage: { canArrive: boolean; canReveal: boolean };
+  /** Réglage de durée de l'étape en cours (pour mémoriser les retouches du MJ comme défaut). */
+  durationKey: DurationKey | null;
 }
 
 export function mjView(engine: Engine, s: GameState): MjView {
@@ -401,6 +446,7 @@ export function mjView(engine: Engine, s: GameState): MjView {
     configErrors: s.status === 'lobby' ? engine.validateConfig(s) : [],
     map: Object.fromEntries(allPlayers(s).map((p) => [p.id, s.locations[p.id] ?? p.roomId])),
     mjStep,
+    durationKey: engine.durationKey(s),
     stage: {
       canArrive: s.status === 'running' && !!s.step && s.step.sub === 'act' && !!engine.stepDef(s)?.livingInLobby,
       canReveal: isDawnHeld(s),
