@@ -1,4 +1,23 @@
-Dépose ici l'illustration de chaque rôle : <id>.jpg (ou .png / .webp).
-Exemples : loup.jpg, voyante.jpg, sorciere.jpg ...
-Le dos de la carte se dépose dans ../card-back.jpg (ou .png / .webp).
-Sans image, l'app affiche une illustration générée.
+Dépose ici l'illustration de chaque rôle, nommée exactement comme ci-dessous (.jpg, .png ou .webp) :
+
+  werewolf.jpg      Loup-garou
+  villager.jpg      Villageois
+  seer.jpg          Voyante
+  witch.jpg         Sorcière
+  little-girl.jpg   Petite fille
+  cupid.jpg         Cupidon
+  hunter.jpg        Chasseur
+  scapegoat.jpg     Bouc émissaire
+  idiot.jpg         Idiot du village
+  bear-tamer.jpg    Montreur d'ours
+  angel.jpg         Ange
+  maid.jpg          Servante dévouée
+  sister.jpg        Sœur jumelle
+  elder.jpg         Vieille branche
+  colossus.jpg      Costaud
+
+Le dos de la carte se dépose dans le dossier du dessus : apps/web/public/card-back.jpg
+Format conseillé : portrait 2:3 (par exemple 800 x 1200), moins de 300 Ko par image.
+Sans image, l'app affiche une illustration générée. Il n'est pas obligatoire de tout fournir.
+
+Ces images ne partent pas sur GitHub (voir .gitignore), mais elles sont bien mises en ligne par « pnpm run deploy ».

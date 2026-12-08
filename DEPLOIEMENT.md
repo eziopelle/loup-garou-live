@@ -69,6 +69,14 @@ Les photos sont gardées sur ton serveur Cloudflare, **pas dans le dépôt GitHu
 
 La première mise en ligne après cette version crée la base des comptes (migration `v2`) toute seule, sans rien à faire.
 
+## 3 ter. Mettre les illustrations des rôles (facultatif)
+
+1. Sur ton ordinateur, copie les images dans `apps/web/public/roles/`, nommées avec l'identifiant anglais du rôle : `werewolf.jpg`, `seer.jpg`, `witch.jpg`… La liste complète est dans `apps/web/public/roles/LISEZMOI.txt`.
+2. Le dos de carte va dans `apps/web/public/card-back.jpg`.
+3. Lance `pnpm run deploy`.
+
+Ces images ne partent pas sur GitHub : `.gitignore` les exclut, parce que le dépôt est public. Garde-en une copie de ton côté. Un rôle sans image garde son illustration générée.
+
 ## 4. Mettre à jour plus tard
 
 Quand une nouvelle version est fusionnée sur GitHub :
