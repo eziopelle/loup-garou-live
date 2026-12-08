@@ -1,5 +1,5 @@
 import type { Announcement, PublicPlayer } from '@lg/engine';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ROLES, roleName } from './labels';
 import { FlipCard } from './roles';
 import { play } from './sound';
@@ -183,6 +183,114 @@ export function DawnSummary({ deaths, growl, compact }: { deaths: Dead[]; growl:
         ))}
       </div>
       <div className="sub-text">Place au débat : qui est le loup parmi vous ? 🗳️</div>
+    </Cine>
+  );
+}
+
+// ─────────────────────────── Verdict du vote ───────────────────────────
+
+export interface Verdict {
+  seq: number;
+  kind: 'eliminated' | 'spared' | 'nobody';
+  who: Dead | null;
+}
+
+const VERDICT_MS = 13_000;
+
+/**
+ * Le résultat du vote qui vient de tomber, le temps de l'animation (puis null). Un résultat déjà connu à
+ * l'ouverture de la page ne se rejoue pas.
+ */
+export function useVerdict(announcements: Announcement[], players: PublicPlayer[]): Verdict | null {
+  const last = [...announcements].reverse().find((a) => a.type === 'vote.result');
+  const baseline = useRef<number | null>(null);
+  if (baseline.current === null) baseline.current = last?.seq ?? 0;
+  const [active, setActive] = useState<number | null>(null);
+  const id = last ? ((last.payload.eliminated ?? last.payload.spared ?? null) as string | null) : null;
+  const p = id ? players.find((x) => x.id === id) : undefined;
+  const death = id && last ? announcements.find((a) => a.type === 'death' && a.seq > last.seq && a.payload.playerId === id) : undefined;
+  const role = (death?.payload.role as string | null) ?? p?.revealedRole ?? null;
+  const waitingRole = Boolean(last?.payload.eliminated) && !role;
+  useEffect(() => {
+    if (!last || last.seq <= baseline.current!) return;
+    baseline.current = last.seq;
+    setActive(last.seq);
+    if ('vibrate' in navigator) navigator.vibrate([300, 150, 300]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last?.seq]);
+  // Fin de l'animation : 13 s ; si le rôle est retenu (pause de la Servante), 7 s après sa révélation (40 s au plus).
+  const waited = useRef(false);
+  useEffect(() => {
+    if (active === null) return;
+    if (waitingRole) waited.current = true;
+    const ms = waitingRole ? 40_000 : waited.current ? 7_000 : VERDICT_MS;
+    const t = setTimeout(() => {
+      setActive(null);
+      waited.current = false;
+    }, ms);
+    return () => clearTimeout(t);
+  }, [active, waitingRole]);
+  if (!last || active !== last.seq) return null;
+  return {
+    seq: last.seq,
+    kind: last.payload.eliminated ? 'eliminated' : last.payload.spared ? 'spared' : 'nobody',
+    who: p ? { id: p.id, pseudo: p.pseudo, photoUrl: p.photoUrl, role } : null,
+  };
+}
+
+/** « Le village a tranché… » : roulement de tambour, photo du condamné, puis sa carte qui se retourne. */
+export function VerdictReveal({ verdict, compact }: { verdict: Verdict; compact?: boolean }) {
+  const idx = useBeats([0, 3600, 6800], verdict.seq);
+  useEffect(() => {
+    play(idx === 0 ? 'drumroll' : idx === 1 ? 'sting' : 'gong');
+  }, [idx, verdict.seq]);
+  const [flipped, setFlipped] = useState(false);
+  useEffect(() => {
+    setFlipped(false);
+    if (idx !== 2) return;
+    const t = setTimeout(() => setFlipped(true), 700);
+    return () => clearTimeout(t);
+  }, [idx]);
+  const w = verdict.who;
+  const role = w?.role ? ROLES.find((r) => r.id === w.role) : null;
+
+  if (idx === 0)
+    return (
+      <Cine variant="blood" compact={compact} back={<div className="vignette" />}>
+        <span className="emoji-xl">⚖️</span>
+        <div className="big-text">Le village a tranché…</div>
+        <div className="sub-text">Les bulletins sont comptés <span className="dots"><span>.</span><span>.</span><span>.</span></span></div>
+      </Cine>
+    );
+  if (verdict.kind === 'nobody' || !w)
+    return (
+      <Cine compact={compact}>
+        <span className="emoji-xl">🕊️</span>
+        <div className="big-text">Personne n’est éliminé</div>
+        <div className="sub-text">Le village n’a pas réussi à se décider 🤷</div>
+      </Cine>
+    );
+  if (verdict.kind === 'spared')
+    return (
+      <Cine compact={compact}>
+        <Face url={w.photoUrl} />
+        <div className="big-text">😅 {w.pseudo} est épargné(e) !</div>
+        <div className="sub-text">Le sort en a décidé autrement…</div>
+      </Cine>
+    );
+  if (idx === 1)
+    return (
+      <Cine variant="blood" compact={compact} back={<div className="vignette" />}>
+        <Face url={w.photoUrl} className="face-xl dying" />
+        <div className="big-text">🔥 {w.pseudo}</div>
+        <div className="sub-text">est éliminé(e) par le village…</div>
+      </Cine>
+    );
+  return (
+    <Cine variant="blood" compact={compact}>
+      <div className="big-text">🔥 {w.pseudo}</div>
+      <FlipCard roleId={role?.id ?? null} name={role?.name ?? ''} description={role?.description ?? ''} shown={flipped && !!role} />
+      <div className="sub-text">{role && flipped ? `Son rôle était : ${role.name} !` : <>Son rôle était <span className="dots"><span>.</span><span>.</span><span>.</span></span></>}</div>
     </Cine>
   );
 }

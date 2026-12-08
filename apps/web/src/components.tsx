@@ -1,5 +1,8 @@
 import type { Announcement, PublicPlayer } from '@lg/engine';
+import { useEffect } from 'react';
 import { roleName } from './labels';
+import { roleEmoji, teamOf } from './roles';
+import { play } from './sound';
 
 const WINNERS: Record<string, string> = {
   village: 'Le village a gagné 🎉',
@@ -47,21 +50,38 @@ export function DayAnnouncements({ announcements, players }: { announcements: An
   );
 }
 
+const WIN_EMOJI: Record<string, string> = { village: '🏆', wolves: '🐺', lovers: '💘', angel: '😇', none: '💀' };
+
+/** Fin de partie : le camp gagnant en grand, puis tous les rôles dévoilés, gagnants mis en avant. */
 export function GameOver({ winner, players }: { winner: string | null; players: PublicPlayer[] }) {
+  useEffect(() => {
+    play('gong');
+    play('sting', 1200);
+  }, []);
+  const isWinner = (p: PublicPlayer) => (winner === 'village' || winner === 'wolves' ? teamOf(p.revealedRole) === winner : p.alive);
+  const sorted = [...players].sort((a, b) => Number(isWinner(b)) - Number(isWinner(a)));
   return (
-    <div className="card">
-      <h1>{winnerText(winner)}</h1>
-      <table>
-        <tbody>
-          {players.map((p) => (
-            <tr key={p.id} style={{ opacity: p.alive ? 1 : 0.5 }}>
-              <td>{p.pseudo}</td>
-              <td>{roleName(p.revealedRole)}</td>
-              <td className="muted">{p.alive ? 'vivant' : 'mort'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <section className={`gameover win-${winner ?? 'none'}`}>
+      <div className="confetti" aria-hidden>
+        {Array.from({ length: 18 }, (_, i) => (
+          <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.6}s` }}>{['🎉', '✨', '🎊'][i % 3]}</span>
+        ))}
+      </div>
+      <div className="go-banner">
+        <span className="go-emoji">{WIN_EMOJI[winner ?? 'none'] ?? '🏁'}</span>
+        <h1>{winnerText(winner)}</h1>
+        <p className="muted">Fin de la partie · voici qui était qui 👇</p>
+      </div>
+      <div className="go-grid">
+        {sorted.map((p, i) => (
+          <article key={p.id} className={`go-card ${isWinner(p) ? 'winner' : ''} ${p.alive ? '' : 'dead'}`} style={{ animationDelay: `${0.4 + i * 0.12}s` }}>
+            {p.photoUrl ? <img src={p.photoUrl} alt="" /> : <span className="face-ph" />}
+            <b>{p.pseudo}</b>
+            <span className="go-role">{roleEmoji(p.revealedRole)} {roleName(p.revealedRole)}</span>
+            <span className="go-state">{isWinner(p) ? '🏆 gagnant' : p.alive ? '🙂 vivant' : '💀 mort'}</span>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }

@@ -10,6 +10,11 @@ export type SoundName = 'vote' | 'change' | 'voteStart' | 'drumroll' | 'drum' | 
 const KEY = 'lg.sound';
 let ctx: AudioContext | null = null;
 let enabled = localStorage.getItem(KEY) !== 'off';
+/** Le son ne sort que sur la TV ; les téléphones (en silencieux pendant la soirée) se contentent de vibrer. */
+let isTv = false;
+export const useTvSound = () => {
+  isTv = true;
+};
 const listeners = new Set<() => void>();
 const overrides = new Map<SoundName, Promise<string | null>>();
 
@@ -208,7 +213,7 @@ const SYNTH: Record<SoundName, (c: AudioContext, t: number) => void> = {
 };
 
 export function play(name: SoundName, delayMs = 0) {
-  if (!enabled) return;
+  if (!enabled || !isTv) return;
   const go = () => {
     void override(name).then((url) => {
       if (url) {

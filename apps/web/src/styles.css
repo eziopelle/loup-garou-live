@@ -426,3 +426,21 @@ main.phone > .cardwrap { flex: 0 0 auto; }
 .voteboard.secret .vb-card { animation: none; }
 /* Dévoilement : chaque bulletin apparaît à son tour */
 .voteboard.reveal .vb-mini, .voteboard.reveal .vb-count, .voteboard.reveal .vb-status li { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+
+/* ═════════════ Fin de partie ═════════════ */
+.gameover { position: relative; overflow: hidden; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(8px, 2vh, 20px); padding: clamp(10px, 2vh, 24px) 0; }
+.gameover .confetti span { position: absolute; top: -10%; font-size: clamp(1.2rem, 3vw, 2.4rem); animation: confetti 5s linear infinite; pointer-events: none; }
+.go-banner { text-align: center; animation: rise .9s both; }
+.go-emoji { display: block; font-size: clamp(3.4rem, 12vmin, 8rem); line-height: 1; animation: floaty 3s ease-in-out infinite; filter: drop-shadow(0 0 30px rgba(236, 220, 163, .5)); }
+.go-banner h1 { font-size: clamp(1.8rem, 5vw, 4rem); margin: 8px 0 4px; color: var(--accent); }
+.win-wolves .go-banner h1 { color: #ff8a80; }
+.go-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(104px, 13vw, 180px), 1fr)); gap: clamp(8px, 1.2vw, 16px); align-content: start; overflow-y: auto; }
+.go-card { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 8px; text-align: center; border: 1px solid var(--line); border-radius: var(--r); background: rgba(10, 33, 25, .75); animation: pop .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.go-card img, .go-card .face-ph { width: 72%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-sm); background: var(--surface-2); display: block; margin-bottom: 4px; }
+.go-card b { font-size: clamp(.9rem, 1.4vw, 1.25rem); }
+.go-role { font-size: clamp(.75rem, 1.1vw, 1rem); font-weight: 700; color: var(--accent); }
+.go-state { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 800; }
+.go-card.winner { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(236, 220, 163, .3), 0 0 34px rgba(236, 220, 163, .25); }
+.go-card.winner .go-state { color: var(--accent-2); }
+.go-card.dead img, .go-card.dead .face-ph { filter: grayscale(1); opacity: .7; }
+.selfie-btn { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--text); cursor: pointer; }

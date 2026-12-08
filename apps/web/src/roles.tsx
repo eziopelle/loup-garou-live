@@ -27,7 +27,7 @@ export const ROLE_META: Record<string, RoleMeta> = {
 };
 
 export const roleEmoji = (id: string | null | undefined) => (id ? (ROLE_META[id]?.emoji ?? '🎭') : '🎭');
-const teamOf = (id: string | null | undefined) => ROLES.find((r) => r.id === id)?.team ?? 'village';
+export const teamOf = (id: string | null | undefined) => ROLES.find((r) => r.id === id)?.team ?? 'village';
 const TEAM_LABEL: Record<string, string> = { village: 'Camp du village', wolves: 'Camp des loups', solo: 'Joue en solo' };
 
 const EXT = ['jpg', 'png', 'webp'];

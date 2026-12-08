@@ -2,7 +2,7 @@ import type { PlayerView, SpectatorView, TargetOption } from '@lg/engine';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Logo, Signature } from '../brand';
-import { DawnWaiting, DeathReveal, deathsOfDawn } from '../cinema';
+import { DawnWaiting, DeathReveal, VerdictReveal, deathsOfDawn, useVerdict } from '../cinema';
 import { DayAnnouncements, GameOver } from '../components';
 import { HouseMap } from '../housemap';
 import { InstallHint } from '../install';
@@ -24,6 +24,7 @@ export function Play() {
   useWakeLock(v?.status === 'running');
   const sun = useSunrise(v?.phase, v?.status);
   const [sheet, setSheet] = useState<'map' | 'votes' | null>(null);
+  const verdict = useVerdict(v?.announcements ?? [], v?.players ?? []);
 
   if (game.welcome?.role === 'guest' || game.error?.code === 'BYE')
     return (
@@ -55,8 +56,8 @@ export function Play() {
             <GameOver winner={v.winner} players={v.players} />
           ) : (
             <>
-              <DawnOrDay v={v} />
-              <LastVote v={v} />
+              {verdict ? <VerdictReveal key={verdict.seq} verdict={verdict} compact /> : <><DawnOrDay v={v} />
+              <LastVote v={v} /></>}
               {v.phase === 'launch' && <RolePanel v={v} />}
               {!v.me.alive && !v.myStep ? (
                 <Dead v={v} cmd={game.cmd} />
