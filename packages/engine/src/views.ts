@@ -214,7 +214,7 @@ export function playerView(engine: Engine, s: GameState, id: PlayerId): PlayerVi
         if (def.targetKind === 'room') {
           const room = roomOf(s, tid);
           const opt: TargetOption = { id: tid, kind: 'room', label: room?.name ?? tid };
-          if (def.id === 'seer.visit') {
+          if (['seer.visit', 'fox.sniff', 'guard.protect'].includes(def.id)) {
             const occ = occupiedRooms(s).find((r) => r.room.id === tid);
             if (occ) opt.occupant = occ.occupant.pseudo;
           }

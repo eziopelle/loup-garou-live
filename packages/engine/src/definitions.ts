@@ -98,6 +98,11 @@ export interface RoleDefinition {
   hooks?: {
     /** 'cancel' = la mort de nuit est annulée (Ancien) ; 'final' = la Sorcière ne peut plus la sauver (Colosse). */
     onNightKill?: (s: GameState, self: PlayerId, cause: DeathCause, ctx: EngineCtx) => 'keep' | 'cancel' | 'final';
+    /**
+     * Appelé pour chaque joueur vivant quand quelqu'un (lui compris) va mourir la nuit, avant le hook
+     * onNightKill de la victime. true = la mort est empêchée (Salvateur).
+     */
+    onAnyNightKill?: (s: GameState, self: PlayerId, victim: PlayerId, cause: DeathCause, ctx: EngineCtx) => boolean;
     onDeath?: (s: GameState, self: PlayerId, cause: DeathCause, ctx: EngineCtx) => void;
     /** Appelé quand le village élimine ce joueur ; false = il survit (Idiot). */
     onVoteElimination?: (s: GameState, self: PlayerId, ctx: EngineCtx) => boolean;

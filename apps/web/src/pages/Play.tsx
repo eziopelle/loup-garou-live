@@ -1,5 +1,5 @@
 import type { PlayerView, SpectatorView, TargetOption } from '@lg/engine';
-import { Check, ClockCounterClockwise, Ghost, HandTap, Heart, MapPin, MapTrifold, MoonStars, Pause, Couch, Television, UsersThree } from '@phosphor-icons/react';
+import { Check, ClockCounterClockwise, Ghost, HandTap, Heart, MapPin, MapTrifold, MoonStars, Pause, Couch, ShieldCheck, Television, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Avatar, Logo, Signature } from '../brand';
@@ -251,9 +251,10 @@ function MyStep({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
           <PlayerMap v={v} title="La maison" />
         </>
       )}
+      {stepId === 'fox.sniff' && <FoxResult v={v} />}
       {st.input === 'player' && st.sub === 'act' && (
         types.length === 0 ? (
-          <p className="muted">Choix enregistré.</p>
+          stepId === 'fox.sniff' ? null : <p className="muted">Choix enregistré.</p>
         ) : (
           <>
             {types.length > 1 && (
@@ -413,6 +414,10 @@ function RolePanel({ v }: { v: View }) {
       {room && <div><MapPin weight="fill" /> Ta pièce : {room.name}</div>}
       {v.me.lover && <div><Heart weight="fill" /> Amoureux de {v.me.lover.pseudo} ({v.rooms.find((r) => r.id === v.me.lover!.roomId)?.name})</div>}
       {v.me.sisters.map((s) => <div key={s.id}><UsersThree /> Ta sœur : {s.pseudo} ({v.rooms.find((r) => r.id === s.roomId)?.name})</div>)}
+      {role.id === 'fox' && <FoxMemo v={v} />}
+      {role.id === 'guard' && typeof v.me.roleState.protectedRoom === 'string' && (
+        <div><ShieldCheck /> Dernière pièce protégée (nuit {String(v.me.roleState.night)}) : {v.rooms.find((r) => r.id === v.me.roleState.protectedRoom)?.name}</div>
+      )}
     </>
   );
   return (
@@ -426,6 +431,34 @@ function RolePanel({ v }: { v: View }) {
         onPress={{ down: () => { setShown(true); play('whoosh'); }, up: () => setShown(false) }}
       />
       <div className="holdhint"><HandTap /> <b>Maintiens ton doigt</b> sur la carte pour découvrir ton rôle</div>
+    </div>
+  );
+}
+
+type Sniff = { night: number; rooms: string[]; found: boolean };
+
+/** Résultat du flair du Renard pour la nuit en cours, affiché pendant son étape. */
+function FoxResult({ v }: { v: View }) {
+  const sniff = v.me.roleState.sniff as Sniff | undefined;
+  if (!sniff || sniff.night !== v.nightNumber) return null;
+  const names = sniff.rooms.map((id) => v.rooms.find((r) => r.id === id)?.name ?? '?').join(', ');
+  return (
+    <div className={`fox-result ${sniff.found ? 'found' : 'none'}`} role="status">
+      <strong>{sniff.found ? 'Ça sent le loup !' : 'Aucune odeur de loup.'}</strong>
+      <div>{sniff.found ? `Au moins un loup dort dans : ${names}.` : `Personne de louche dans : ${names}. Tu perds ton flair.`}</div>
+    </div>
+  );
+}
+
+/** Mémo du Renard au dos de sa carte : son dernier flair, ou la perte de son pouvoir. */
+function FoxMemo({ v }: { v: View }) {
+  const sniff = v.me.roleState.sniff as Sniff | undefined;
+  if (!sniff) return null;
+  const names = sniff.rooms.map((id) => v.rooms.find((r) => r.id === id)?.name ?? '?').join(', ');
+  return (
+    <div>
+      🦊 Nuit {sniff.night} : {sniff.found ? 'au moins un loup' : 'aucun loup'} dans {names}
+      {v.me.roleState.lost ? ' (flair perdu)' : ''}
     </div>
   );
 }

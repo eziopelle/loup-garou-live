@@ -22,6 +22,8 @@ export const DURATION_KEYS = [
   'loversMeet',
   'loversReturn',
   'seer',
+  'fox',
+  'guard',
   'wolves',
   'wolvesReturn',
   'colossus',

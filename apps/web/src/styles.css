@@ -735,3 +735,10 @@ html.reduce-motion .sparks, html.reduce-motion .confetti, html.reduce-motion .ra
 .village-p button { position: absolute; top: 4px; right: 4px; min-height: 30px; padding: 4px 6px; }
 .lobby-players-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 clamp(10px, 2vh, 24px); }
 .lobby-players-head h2 { margin: 0; }
+
+/* Résultat du Renard */
+.fox-result { border-radius: 14px; padding: 14px 16px; margin: 12px 0; font-size: 1.05rem; border: 1px solid; }
+.fox-result strong { display: block; font-family: var(--f-title); font-size: 1.35rem; margin-bottom: 4px; }
+.fox-result.found { background: color-mix(in srgb, var(--blood) 22%, transparent); border-color: var(--blood-text); }
+.fox-result.found strong { color: var(--blood-text); }
+.fox-result.none { background: rgba(243, 239, 224, 0.06); border-color: rgba(243, 239, 224, 0.25); }

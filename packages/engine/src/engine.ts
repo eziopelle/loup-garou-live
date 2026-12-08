@@ -209,6 +209,13 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
           return;
         }
         let final = opts?.final ?? false;
+        // Protections (Salvateur) : avant le hook de la victime, pour qu'un Ancien protégé garde son bouclier.
+        if (!final) {
+          for (const q of allPlayers(s)) {
+            const protect = q.alive ? roleOfPlayer(q)?.hooks?.onAnyNightKill : undefined;
+            if (protect?.(s, q.id, id, cause, ctx)) return;
+          }
+        }
         const hook = roleOfPlayer(p)?.hooks?.onNightKill;
         if (hook) {
           const r = hook(s, id, cause, ctx);

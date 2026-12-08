@@ -15,6 +15,8 @@ Dépose ici l'illustration de chaque rôle, nommée exactement comme ci-dessous 
   sister.jpg        Sœur jumelle
   elder.jpg         Vieille branche
   colossus.jpg      Costaud
+  guard.jpg         Salvateur
+  fox.jpg           Renard
 
 Le dos de la carte se dépose dans le dossier du dessus : apps/web/public/card-back.jpg
 Format conseillé : portrait 2:3 (par exemple 800 x 1200), moins de 300 Ko par image.

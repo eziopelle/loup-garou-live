@@ -7,6 +7,8 @@ export const DEFAULT_DURATIONS: Durations = {
   loversMeet: 60,
   loversReturn: 30,
   seer: 120,
+  fox: 60,
+  guard: 60,
   wolves: 180,
   wolvesReturn: 60,
   colossus: 60,

@@ -29,3 +29,16 @@ export const markedForDeath = (s: GameState, opts: { savableOnly?: boolean } = {
 
 export const roleStateOf = <T extends Record<string, unknown>>(s: GameState, id: PlayerId): Partial<T> =>
   player(s, id).roleState as Partial<T>;
+
+/**
+ * Pièces consécutives autour d'une chambre occupée : celle d'avant, elle-même et celle d'après, dans
+ * l'ordre des numéros. Les pièces vides sont sautées et la dernière pièce est voisine de la première.
+ */
+export const roomsAround = (s: GameState, roomId: RoomId): { room: Room; occupant: Player }[] => {
+  const rooms = occupiedRooms(s);
+  const i = rooms.findIndex((r) => r.room.id === roomId);
+  if (i < 0) return [];
+  const n = rooms.length;
+  const picked = [rooms[(i - 1 + n) % n]!, rooms[i]!, rooms[(i + 1) % n]!];
+  return picked.filter((r, k) => picked.findIndex((x) => x.room.id === r.room.id) === k);
+};

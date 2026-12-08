@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { playerView } from '../src/index.js';
 import { Game, engine } from './helpers.js';
 
 const roomNumber = (g: Game, id: string) =>
@@ -259,5 +260,108 @@ describe('Sœurs jumelles', () => {
   it('il en faut exactement deux', () => {
     const g = Game.lobby(8, { werewolf: 2, sister: 1, villager: 5 });
     expect(engine.validateConfig(g.state).join()).toMatch(/exactement 2/);
+  });
+});
+
+describe('Salvateur', () => {
+  it('protège la pièce choisie : la victime des loups survit, et l’Ancien garde son bouclier', () => {
+    const g = Game.started(8, { werewolf: 2, guard: 1, elder: 1, witch: 1, villager: 3 });
+    const guardId = g.one('guard');
+    const elder = g.one('elder');
+    g.until('guard.protect');
+    expect(g.state.step!.publicLabel).toBe('Le Salvateur se réveille');
+    g.ok({ type: 'player.action', playerId: guardId, actionType: 'protect', targetId: g.state.playersById[elder]!.roomId! });
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: elder });
+    g.until('witch.potions');
+    // La Sorcière ne voit aucune victime à sauver.
+    expect(engine.targetsFor(g.state, 'mj', 'save')).toEqual([]);
+    g.until('vote');
+    expect(g.alive(elder)).toBe(true);
+    expect(g.state.playersById[elder]!.roleState.shieldUsed).toBeUndefined();
+    expect(g.state.log.some((e) => e.type === 'guard.saved' && e.visibility.to === 'mj')).toBe(true);
+  });
+
+  it('peut se protéger lui-même, mais jamais la même pièce deux nuits de suite', () => {
+    const g = Game.started(8, { werewolf: 2, guard: 1, villager: 5 });
+    const guardId = g.one('guard');
+    const myRoom = g.state.playersById[guardId]!.roomId!;
+    g.until('guard.protect');
+    expect(engine.targetsFor(g.state, guardId, 'protect')).toContain(myRoom);
+    g.ok({ type: 'player.action', playerId: guardId, actionType: 'protect', targetId: myRoom });
+    g.until('wolves.kill');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: guardId });
+    g.until('vote');
+    expect(g.alive(guardId)).toBe(true);
+    g.until('guard.protect');
+    expect(engine.targetsFor(g.state, guardId, 'protect')).not.toContain(myRoom);
+    expect(playerView(engine, g.state, guardId).myStep!.targets.protect!.length).toBeGreaterThan(0);
+  });
+
+  it('n’arrête pas la potion de mort', () => {
+    const g = Game.started(8, { werewolf: 2, guard: 1, witch: 1, villager: 4 });
+    const guardId = g.one('guard');
+    const target = g.withRole('villager')[0]!;
+    g.until('guard.protect');
+    g.ok({ type: 'player.action', playerId: guardId, actionType: 'protect', targetId: g.state.playersById[target]!.roomId! });
+    g.until('witch.potions');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: target });
+    g.until('vote');
+    expect(g.alive(target)).toBe(false);
+  });
+});
+
+describe('Renard', () => {
+  const place = (g: Game, order: string[]) => order.forEach((id, i) => (g.state.playersById[id]!.roomId = `r${i + 1}`));
+
+  it('flaire la pièce choisie et ses deux voisines (avec boucle) : loup trouvé, il garde son flair', () => {
+    const g = Game.started(6, { werewolf: 1, fox: 1, villager: 4 });
+    const foxId = g.one('fox');
+    const wolf = g.one('werewolf');
+    const v = g.withRole('villager');
+    // Renard en 3, loup en 6 ; il flaire autour de la pièce 1 : 6, 1, 2.
+    place(g, [v[0]!, v[1]!, foxId, v[2]!, v[3]!, wolf]);
+    g.until('fox.sniff');
+    expect(g.state.step!.publicLabel).toBe('Le Renard se réveille');
+    expect(engine.targetsFor(g.state, foxId, 'sniff')).not.toContain('r3');
+    g.ok({ type: 'player.action', playerId: foxId, actionType: 'sniff', targetId: 'r1' });
+    const st = g.state.playersById[foxId]!.roleState as { sniff: { rooms: string[]; found: boolean }; lost?: boolean };
+    expect(st.sniff.rooms).toEqual(['r6', 'r1', 'r2']);
+    expect(st.sniff.found).toBe(true);
+    expect(st.lost).toBeUndefined();
+    // L'étape dure jusqu'au timer.
+    expect(g.state.step!.defId).toBe('fox.sniff');
+    expect(playerView(engine, g.state, foxId).me.roleState.sniff).toBeDefined();
+  });
+
+  it('aucun loup flairé : il perd son flair et ne se réveille plus', () => {
+    const g = Game.started(6, { werewolf: 1, fox: 1, villager: 4 });
+    const foxId = g.one('fox');
+    const wolf = g.one('werewolf');
+    const v = g.withRole('villager');
+    place(g, [foxId, v[0]!, v[1]!, v[2]!, wolf, v[3]!]);
+    g.until('fox.sniff');
+    g.ok({ type: 'player.action', playerId: foxId, actionType: 'sniff', targetId: 'r3' });
+    expect(g.state.playersById[foxId]!.roleState.lost).toBe(true);
+    g.until('vote');
+    g.everyoneVotes(null);
+    g.until('wolves.kill');
+    expect(g.state.log.filter((e) => e.type === 'step.start' && e.payload.label === 'Le Renard se réveille')).toHaveLength(1);
+  });
+
+  it('les pièces vides sont sautées', () => {
+    const g = Game.lobby(5, { werewolf: 1, fox: 1, villager: 3 }, 7);
+    g.ok({ type: 'mj.start', seed: 7 });
+    const foxId = g.one('fox');
+    const wolf = g.one('werewolf');
+    const v = g.withRole('villager');
+    // Pièces 1, 3, 5, 6 et 7 occupées : autour de la 3 => 1, 3, 5.
+    const set: [string, string][] = [[v[0]!, 'r1'], [v[1]!, 'r3'], [wolf, 'r5'], [foxId, 'r6'], [v[2]!, 'r7']];
+    for (const [id, room] of set) g.state.playersById[id]!.roomId = room;
+    g.until('fox.sniff');
+    g.ok({ type: 'player.action', playerId: foxId, actionType: 'sniff', targetId: 'r3' });
+    const st = g.state.playersById[foxId]!.roleState as { sniff: { rooms: string[]; found: boolean } };
+    expect(st.sniff.rooms).toEqual(['r1', 'r3', 'r5']);
+    expect(st.sniff.found).toBe(true);
   });
 });

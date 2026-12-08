@@ -4,6 +4,8 @@ import { bearTamer } from './bear-tamer.js';
 import { colossus } from './colossus.js';
 import { cupid } from './cupid.js';
 import { elder } from './elder.js';
+import { fox } from './fox.js';
+import { guard } from './guard.js';
 import { hunter } from './hunter.js';
 import { idiot } from './idiot.js';
 import { littleGirl } from './little-girl.js';
@@ -32,6 +34,8 @@ export const ALL_ROLES: RoleDefinition[] = [
   angel,
   maid,
   sister,
+  guard,
+  fox,
 ];
 
-export { angel, bearTamer, colossus, cupid, elder, hunter, idiot, littleGirl, maid, scapegoat, seer, sister, villager, werewolf, witch };
+export { angel, bearTamer, colossus, cupid, elder, fox, guard, hunter, idiot, littleGirl, maid, scapegoat, seer, sister, villager, werewolf, witch };
