@@ -1,6 +1,7 @@
 import type { PlayerView, SpectatorView, TargetOption } from '@lg/engine';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { DayAnnouncements, GameOver } from '../components';
 import { PHASE_LABELS, actionLabel, roleName } from '../labels';
 import { fmt, useCountdown, useGame } from '../net';
 import { useWakeLock } from '../wakelock';
@@ -36,13 +37,20 @@ export function Play() {
           <p className="timer" style={{ textAlign: 'center' }}>{fmt(left)}</p>
           {game.error && <div className="error">{game.error.message}</div>}
           {v.status === 'over' ? (
-            <h1>Partie terminée</h1>
-          ) : !v.me.alive && !v.myStep ? (
-            <Dead v={v} />
-          ) : v.myStep ? (
-            <MyStep v={v} cmd={game.cmd} />
+            <GameOver winner={v.winner} players={v.players} />
           ) : (
-            <Neutral v={v} />
+            <>
+              {['dawn', 'vote'].includes(v.phase) && <DayAnnouncements announcements={v.announcements} players={v.players} />}
+              {!v.me.alive && !v.myStep ? (
+                <Dead v={v} cmd={game.cmd} />
+              ) : v.myStep ? (
+                <MyStep v={v} cmd={game.cmd} />
+              ) : v.vote ? (
+                <Vote v={v} cmd={game.cmd} />
+              ) : (
+                <Neutral v={v} />
+              )}
+            </>
           )}
           <RolePanel v={v} />
         </>
@@ -147,12 +155,76 @@ function MyStep({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
   );
 }
 
-function Dead({ v }: { v: View }) {
+function Vote({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
+  const vote = v.vote!;
+  const name = (id: string) => v.players.find((p) => p.id === id)?.pseudo ?? '?';
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>{vote.round === 2 ? 'Second tour : départagez les ex aequo' : 'Vote du village'}</h2>
+      {!vote.canVote ? (
+        <p className="muted">Tu ne peux pas voter aujourd’hui.</p>
+      ) : (
+        <>
+          <p>
+            Ton vote : <strong>{vote.myBallot === undefined ? 'aucun' : vote.myBallot === null ? 'je ne vote contre personne' : name(vote.myBallot)}</strong>
+            <span className="muted"> (tu peux changer jusqu’à la fin du timer)</span>
+          </p>
+          <div className="grid">
+            {v.players.map((p) => {
+              const candidate = vote.candidates.includes(p.id) && p.alive;
+              return (
+                <button
+                  key={p.id}
+                  className={`vote-btn ${vote.myBallot === p.id ? '' : 'secondary'}`}
+                  disabled={!candidate}
+                  style={{ opacity: p.alive ? 1 : 0.35 }}
+                  onClick={() => cmd({ type: 'player.vote', targetId: p.id })}
+                >
+                  {p.photoUrl ? <img src={p.photoUrl} alt="" /> : <span className="avatar" />}
+                  {p.pseudo}
+                </button>
+              );
+            })}
+          </div>
+          <p>
+            <button className="secondary small" onClick={() => cmd({ type: 'player.vote', targetId: null })}>Ne voter contre personne</button>
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Dead({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
   const sp = v.spectators;
+  const [text, setText] = useState('');
+  const name = (id: string) => v.players.find((p) => p.id === id)?.pseudo ?? '?';
   return (
     <div className="card">
       <h2 style={{ marginTop: 0 }}>👻 Tu es mort</h2>
       <p>Rejoins le salon et suis la partie en silence.</p>
+      {sp && v.phase === 'vote' && (
+        <>
+          <h2>Discussion des morts</h2>
+          <div className="chat">
+            {sp.chat.map((m) => (
+              <p key={m.seq}><strong>{name(m.playerId)} :</strong> {m.text}</p>
+            ))}
+          </div>
+          <div className="row">
+            <input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} style={{ flex: 1 }} />
+            <button
+              disabled={!text.trim()}
+              onClick={() => {
+                cmd({ type: 'dead.chat', text });
+                setText('');
+              }}
+            >
+              Envoyer
+            </button>
+          </div>
+        </>
+      )}
       {sp && (
         <table>
           <tbody>

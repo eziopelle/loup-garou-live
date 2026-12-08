@@ -371,8 +371,9 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
     const deaths = s.pendingDeaths.slice();
     s.pendingDeaths = [];
     s.locations = {};
-    for (const d of deaths) kill(s, d.playerId, d.cause, ctx);
+    // Annonce d'abord l'aube, puis chaque mort (et ses conséquences : amoureux, Chasseur…).
     ctx.emit('dawn', { day: s.dayNumber, deaths: deaths.map((d) => d.playerId) }, { to: 'all' });
+    for (const d of deaths) kill(s, d.playerId, d.cause, ctx);
     if (s.status === 'over') return;
     for (const p of alivePlayers(s)) roleOfPlayer(p)?.hooks?.onDawn?.(s, p.id, ctx);
   }

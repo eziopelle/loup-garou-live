@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { DURATION_LABELS, PHASE_LABELS, ROLES, actionLabel, roleName } from '../labels';
 import { fmt, tokens, useCountdown, useGame } from '../net';
+import { winnerText } from '../components';
 
 export function Mj() {
   const code = useParams().code!.toUpperCase();
@@ -172,7 +173,7 @@ function Running({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
     <>
       <div className="card">
         <p className="timer">{fmt(left)}</p>
-        <p>{s.step?.label ?? (s.status === 'over' ? `Victoire : ${s.winner}` : '')}{s.step?.sub === 'return' ? ' (retour)' : ''}</p>
+        <p>{s.step?.label ?? (s.status === 'over' ? winnerText(s.winner) : '')}{s.step?.sub === 'return' ? ' (retour)' : ''}</p>
         {s.status === 'running' && (
           <div className="row">
             {s.pausedRemaining === null ? (
@@ -185,7 +186,9 @@ function Running({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
           </div>
         )}
       </div>
-      {s.step && s.status === 'running' && <StepPanel v={v} cmd={cmd} />}
+      {s.step?.defId === 'vote' && <VotePanel v={v} />}
+      {s.step?.defId === 'tie' && <TiePanel v={v} cmd={cmd} />}
+      {s.step && s.status === 'running' && !['vote', 'tie'].includes(s.step.defId) && <StepPanel v={v} cmd={cmd} />}
       <h2>Carte des lieux</h2>
       <table>
         <thead><tr><th>Joueur</th><th>Rôle</th><th>Chambre</th><th>Où</th><th /></tr></thead>
@@ -260,6 +263,48 @@ function StepPanel({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
         </>
       )}
       {st.sub === 'return' && <p className="muted">Retour en cours : les acteurs regagnent leur pièce.</p>}
+    </div>
+  );
+}
+
+/** Décompte du vote en direct (le MJ seulement). */
+function VotePanel({ v }: { v: MjView }) {
+  const s = v.state;
+  const vote = s.vote!;
+  const name = (id: string | null) => (id ? s.playersById[id]?.pseudo ?? '?' : 'personne');
+  const counts = new Map<string, number>();
+  for (const [voter, target] of Object.entries(vote.ballots)) {
+    if (target && s.playersById[voter]?.alive) counts.set(target, (counts.get(target) ?? 0) + 1);
+  }
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>{vote.round === 2 ? 'Second tour' : 'Vote'} : {Object.keys(vote.ballots).length}/{vote.voters.length} votes reçus</h2>
+      <p>{sorted.map(([id, c]) => `${name(id)} : ${c}`).join(' · ') || 'Aucun vote pour l’instant.'}</p>
+      <p className="muted">{vote.voters.filter((id) => !(id in vote.ballots)).map((id) => name(id)).join(', ') || 'Tout le monde a voté.'}{vote.voters.some((id) => !(id in vote.ballots)) ? ' n’ont pas encore voté.' : ''}</p>
+    </div>
+  );
+}
+
+/** Égalité : relancer un second tour limité aux ex aequo, ou trancher. */
+function TiePanel({ v, cmd }: { v: MjView; cmd: (c: unknown) => void }) {
+  const s = v.state;
+  const st = s.step!;
+  const tied = st.data.tied as string[];
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>Égalité entre {tied.map((id) => s.playersById[id]!.pseudo).join(', ')}</h2>
+      {!st.data.final && (
+        <p><button onClick={() => cmd({ type: 'mj.tieBreak', mode: 'revote' })}>Relancer un vote entre les ex aequo</button></p>
+      )}
+      <p className="muted">{st.data.final ? 'Nouvelle égalité : tu tranches.' : 'Ou tu tranches toi-même :'}</p>
+      <div className="row">
+        {tied.map((id) => (
+          <button key={id} className="secondary" onClick={() => cmd({ type: 'mj.tieBreak', mode: 'decide', playerId: id })}>
+            Éliminer {s.playersById[id]!.pseudo}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

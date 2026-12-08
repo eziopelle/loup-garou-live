@@ -271,4 +271,51 @@ describe('Lobby (M2)', () => {
     }
     expect(victim.sock.lastView().me.alive).toBe(false);
   });
+
+  it('une partie complète jusqu’à la victoire d’un camp, avec égalité et second tour', () => {
+    const { srv, mj } = setup();
+    const phones = joinPlayers(srv, 7);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(7), roleCounts: { werewolf: 2, seer: 1, witch: 1, villager: 3 } } } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    const st = () => mj.lastView().state;
+    const role = (id: string) => st().playersById[id].roleId as string;
+    const alive = (id: string) => st().playersById[id].alive as boolean;
+    const phone = (id: string) => phones.find((p) => p.id === id)!.sock;
+    let tieSeen = false;
+    for (let i = 0; i < 200 && st().status === 'running'; i++) {
+      const step = st().step;
+      if (step?.sub === 'act' && step.defId === 'wolves.kill') {
+        const victim = phones.find((p) => alive(p.id) && role(p.id) === 'villager');
+        if (victim) mj.msg({ t: 'cmd', cmd: { type: 'mj.action', actionType: 'kill', targetId: victim.id } });
+      }
+      if (step?.sub === 'act' && step.defId === 'vote') {
+        const voters = st().vote.voters as string[];
+        const wolves = phones.filter((p) => alive(p.id) && role(p.id) === 'werewolf').map((p) => p.id);
+        if (!tieSeen && st().vote.round === 1 && wolves.length === 2) {
+          // premier jour : égalité entre les deux loups
+          voters.forEach((v, k) => phone(v).msg({ t: 'cmd', cmd: { type: 'player.vote', targetId: wolves[k % 2] } }));
+        } else {
+          for (const v of voters) phone(v).msg({ t: 'cmd', cmd: { type: 'player.vote', targetId: st().vote.candidates.find((c: string) => role(c) === 'werewolf') } });
+        }
+      }
+      if (step?.defId === 'tie') {
+        tieSeen = true;
+        mj.msg({ t: 'cmd', cmd: { type: 'mj.tieBreak', mode: 'revote' } });
+        expect(st().vote.round).toBe(2);
+        continue;
+      }
+      if (srv.alarm === null) break;
+      srv.now = srv.alarm;
+      srv.host.onAlarm();
+    }
+    expect(tieSeen).toBe(true);
+    expect(st().status).toBe('over');
+    expect(st().winner).toBe('village');
+    for (const p of phones) {
+      const v = p.sock.lastView();
+      expect(v.status).toBe('over');
+      expect(v.players.every((q: any) => typeof q.revealedRole === 'string')).toBe(true);
+      expect(p.sock.inbox.some((m) => m.t === 'signal' && m.type === 'game.over')).toBe(true);
+    }
+  });
 });
