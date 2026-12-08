@@ -55,6 +55,8 @@ export interface StepDefinition {
   /** Étiquette du plan public (par défaut : label). Ne doit rien révéler. */
   publicLabel?: string;
   phase: Phase;
+  /** Consigne affichée sur le téléphone de l'acteur (où aller, quoi faire). */
+  instruction?: (s: GameState, actor: PlayerId, data: Record<string, unknown>) => string;
   /** Des vivants descendent au salon pendant cette étape : la TV masque la vue spectateurs. */
   livingInLobby?: boolean;
   actors: (s: GameState, data: Record<string, unknown>) => PlayerId[];

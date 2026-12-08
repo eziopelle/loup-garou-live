@@ -35,3 +35,18 @@ export const PHASE_LABELS: Record<string, string> = {
   return: 'Retour aux chambres',
   over: 'Partie terminée',
 };
+
+export const ACTION_LABELS: Record<string, string> = {
+  kill: 'Victime',
+  save: 'Potion de vie',
+  visit: 'Aller dans cette pièce',
+  pair: 'Lier ces deux amoureux',
+  shoot: 'Tirer',
+  strike: 'Entrer dans cette pièce',
+  allow: 'Autoriser à voter',
+  take: 'Prendre son rôle',
+  choose: 'Choisir',
+};
+/** Libellé d'une action selon l'étape (la potion de mort et la victime des loups utilisent toutes deux `kill`). */
+export const actionLabel = (stepId: string | undefined, type: string) =>
+  type === 'kill' && stepId === 'witch.potions' ? 'Potion de mort' : (ACTION_LABELS[type] ?? type);

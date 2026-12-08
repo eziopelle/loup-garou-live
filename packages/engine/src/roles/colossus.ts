@@ -26,6 +26,7 @@ export const colossus: RoleDefinition = {
       act: 'colossus',
       ret: 'colossusReturn',
       input: 'player',
+      instruction: () => 'Les loups t’ont tué. Choisis la pièce d’un loup et entres-y : il meurt avec toi. Vous descendrez ensuite tous les deux au salon.',
       actionTypes: ['strike'],
       targetKind: 'room',
       targets: (s) => [...new Set(alivePlayers(s).filter(isWolf).map((p) => p.roomId!))],

@@ -22,6 +22,7 @@ export const scapegoat: RoleDefinition = {
       actors: (_s, d) => [d.goat as string],
       act: 'scapegoat',
       input: 'player',
+      instruction: () => 'Tu es éliminé. Coche les joueurs qui pourront voter demain.',
       actionTypes: ['allow'],
       targetCount: 'any',
       targets: (s) => alivePlayers(s).map((p) => p.id),

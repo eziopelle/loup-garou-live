@@ -21,6 +21,7 @@ export const hunter: RoleDefinition = {
       actors: (_s, d) => [d.hunter as string],
       act: 'hunter',
       input: 'player',
+      instruction: () => 'Tu es mort. Tire sur un joueur encore en vie : il meurt avec toi.',
       actionTypes: ['shoot'],
       targets: (s, actor) => alivePlayers(s).filter((p) => p.id !== actor).map((p) => p.id),
       resolve: (_s, a, ctx) => ctx.killNow(a.targetId!, 'hunter'),
