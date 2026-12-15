@@ -77,6 +77,14 @@ La première mise en ligne après cette version crée la base des comptes (migra
 
 Ces images ne partent pas sur GitHub : `.gitignore` les exclut, parce que le dépôt est public. Garde-en une copie de ton côté. Un rôle sans image garde son illustration générée.
 
+## 3 quater. Tester seul avec le mode essai
+
+1. Crée une partie sur l'ordinateur et ouvre **Plan public (TV)** dans un autre onglet.
+2. Rejoins la partie avec ton téléphone (ou un autre navigateur).
+3. Dans le lobby du MJ, encart **Mode essai** : clique sur **+5 robots**. Ils apparaissent avec 🤖 sur l'écran du MJ.
+4. Règle les rôles et lance la partie. Les robots votent et agissent au hasard, tout de suite. Si tous les loups sont des robots, ils choisissent eux-mêmes leur victime (pareil pour la Sorcière) ; sinon c'est à toi de saisir, comme MJ.
+5. Utilise **Passer l'étape** pour avancer plus vite. **Retirer les robots** les enlève tous d'un coup, au lobby.
+
 ## 4. Mettre à jour plus tard
 
 Quand une nouvelle version est fusionnée sur GitHub :

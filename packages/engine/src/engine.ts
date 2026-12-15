@@ -767,6 +767,7 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
           loverId: null,
           publicTag: null,
           roleState: {},
+          ...(cmd.bot ? { bot: true } : {}),
         };
         emit(s, at, out, 'player.joined', { playerId: cmd.playerId, pseudo }, { to: 'all' });
         return;

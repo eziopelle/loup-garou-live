@@ -416,3 +416,37 @@ describe('Mise en production (M6)', () => {
     expect(st.deadline).toBe(deadline + st.config.durations.seer * 1000);
   });
 });
+
+describe('Mode essai', () => {
+  it('le MJ ajoute des robots qui jouent tout seuls avec un humain, puis les retire', () => {
+    const { srv, mj } = setup();
+    const [human] = joinPlayers(srv, 1);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.addBots', count: 5 } });
+    const st = () => mj.lastView().state;
+    const bots = st().players.filter((id: string) => st().playersById[id].bot);
+    expect(bots).toHaveLength(5);
+    expect(st().playersById[bots[0]].pseudo).toBe('Ada');
+    // Un joueur n'a pas le droit d'ajouter des robots.
+    human!.sock.msg({ t: 'cmd', cmd: { type: 'mj.addBots', count: 5 } });
+    expect(st().players).toHaveLength(6);
+
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(6), roleCounts: { werewolf: 1, seer: 1, villager: 4 } } } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    for (let i = 0; i < 30 && st().step?.defId !== 'vote'; i++) {
+      srv.now = srv.alarm!;
+      srv.host.onAlarm();
+    }
+    expect(st().step.defId).toBe('vote');
+    // Les robots vivants ont déjà voté ; seul l'humain manque.
+    const missing = st().vote.voters.filter((id: string) => st().playersById[id].alive && st().vote.ballots[id] === undefined);
+    expect(missing).toEqual(st().playersById[human!.id].alive ? [human!.id] : []);
+  });
+
+  it('retirer les robots au lobby', () => {
+    const { mj } = setup();
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.addBots', count: 3 } });
+    expect(mj.lastView().state.players).toHaveLength(3);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.removeBots' } });
+    expect(mj.lastView().state.players).toHaveLength(0);
+  });
+});

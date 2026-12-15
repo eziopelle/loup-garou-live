@@ -92,6 +92,8 @@ export interface Player {
   publicTag: string | null;
   /** Mémoire propre au rôle (potions utilisées, bouclier de l'Ancien...). */
   roleState: Record<string, unknown>;
+  /** Joueur fictif du mode essai : le serveur le fait jouer au hasard. */
+  bot?: boolean;
 }
 
 export interface PendingDeath {
@@ -233,7 +235,7 @@ export interface Cue {
 }
 
 export type Command =
-  | { type: 'player.join'; playerId: PlayerId; pseudo: string; photoUrl?: string | null }
+  | { type: 'player.join'; playerId: PlayerId; pseudo: string; photoUrl?: string | null; bot?: boolean }
   | { type: 'player.leave'; playerId: PlayerId }
   | { type: 'player.connection'; playerId: PlayerId; connected: boolean }
   | { type: 'player.action'; playerId: PlayerId; actionType: string; targetId?: string; targetIds?: string[] }

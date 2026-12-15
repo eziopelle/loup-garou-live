@@ -52,6 +52,7 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
   }, [joinUrl]);
 
   const config = (patch: object) => cmd({ type: 'mj.config', config: patch });
+  const bots = s.players.filter((id) => s.playersById[id]?.bot).length;
   // Nouvelle partie : on reprend les durées que le MJ a retouchées lors des parties précédentes.
   const applied = useRef(false);
   useEffect(() => {
@@ -91,11 +92,21 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
           return (
             <div className="player" key={id}>
               <Avatar p={p} className="avatar" />
-              <div><span className={`dot ${p.connected ? '' : 'off'}`} />{p.pseudo}</div>
+              <div><span className={`dot ${p.connected ? '' : 'off'}`} />{p.bot ? '🤖 ' : ''}{p.pseudo}</div>
               <button className="secondary small" onClick={() => cmd({ type: 'mj.kick', playerId: id })}>Retirer</button>
             </div>
           );
         })}
+      </div>
+
+      <div className="card trial">
+        <h3 style={{ marginTop: 0 }}>🤖 Mode essai</h3>
+        <p className="muted">Pour tester seul : ajoute des joueurs fictifs. Ils votent et agissent au hasard, tout de suite. Si tous les loups sont des robots, ils choisissent aussi leur victime (pareil pour la Sorcière).</p>
+        <div className="row">
+          <button className="secondary" onClick={() => cmd({ type: 'mj.addBots', count: 1 })}>+1 robot</button>
+          <button className="secondary" onClick={() => cmd({ type: 'mj.addBots', count: 5 })}>+5 robots</button>
+          {bots > 0 && <button className="secondary" onClick={() => cmd({ type: 'mj.removeBots' })}>Retirer les {bots} robots</button>}
+        </div>
       </div>
 
       <VillageAdmin code={code} />
@@ -281,7 +292,7 @@ function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => vo
             const p = s.playersById[id]!;
             return (
               <tr key={id} style={{ opacity: p.alive ? 1 : 0.45 }}>
-                <td><span className={`dot ${p.connected ? '' : 'off'}`} />{p.pseudo}</td>
+                <td><span className={`dot ${p.connected ? '' : 'off'}`} />{p.bot ? '🤖 ' : ''}{p.pseudo}</td>
                 <td>{roleEmoji(p.roleId)} {roleName(p.roleId)}</td>
                 <td>{roomName(p.roomId)}</td>
                 <td>{roomName(v.map[id] ?? null)}</td>

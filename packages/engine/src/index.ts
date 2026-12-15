@@ -6,3 +6,4 @@ export * from './engine.js';
 export * from './registry.js';
 export * from './views.js';
 export * from './roles/index.js';
+export * from './bots.js';
