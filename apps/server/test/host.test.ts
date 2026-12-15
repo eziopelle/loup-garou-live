@@ -247,6 +247,9 @@ describe('Lobby (M2)', () => {
     expect(st().step.defId).toBe('witch.potions');
     mj.msg({ t: 'cmd', cmd: { type: 'mj.action', actionType: 'done' } });
     advance(); // retour de la Sorcière
+    expect(st().step.defId).toBe('seer.return');
+    expect(phones.find((p) => roleOf(p.id) === 'villager')!.sock.lastView().step.label).toBe('Le jour va bientôt se lever');
+    advance(); // la Voyante regagne sa pièce
     expect(st().phase).toBe('dawn');
 
     for (const p of phones) {
@@ -254,7 +257,7 @@ describe('Lobby (M2)', () => {
       const signals = p.sock.inbox.filter((m) => m.t === 'signal') as any[];
       const wakes = signals.filter((m) => m.type === 'wake').map((m) => m.payload.label);
       const expected: Record<string, string[]> = {
-        seer: ['La Voyante choisit une pièce'],
+        seer: ['La Voyante choisit une pièce', 'La Voyante regagne sa pièce'],
         werewolf: ['Les loups choisissent leur victime'],
         witch: ['La Sorcière peut utiliser ses potions'],
         villager: [],
@@ -411,5 +414,39 @@ describe('Mise en production (M6)', () => {
     expect(st.step.defId).toBe('seer.visit');
     // La nouvelle étape démarre à l'heure prévue (deadline absolue), pas à l'heure de reconnexion.
     expect(st.deadline).toBe(deadline + st.config.durations.seer * 1000);
+  });
+});
+
+describe('Mode essai', () => {
+  it('le MJ ajoute des robots qui jouent tout seuls avec un humain, puis les retire', () => {
+    const { srv, mj } = setup();
+    const [human] = joinPlayers(srv, 1);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.addBots', count: 5 } });
+    const st = () => mj.lastView().state;
+    const bots = st().players.filter((id: string) => st().playersById[id].bot);
+    expect(bots).toHaveLength(5);
+    expect(st().playersById[bots[0]].pseudo).toBe('Ada');
+    // Un joueur n'a pas le droit d'ajouter des robots.
+    human!.sock.msg({ t: 'cmd', cmd: { type: 'mj.addBots', count: 5 } });
+    expect(st().players).toHaveLength(6);
+
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.config', config: { rooms: rooms(6), roleCounts: { werewolf: 1, seer: 1, villager: 4 } } } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.start' } });
+    for (let i = 0; i < 30 && st().step?.defId !== 'vote'; i++) {
+      srv.now = srv.alarm!;
+      srv.host.onAlarm();
+    }
+    expect(st().step.defId).toBe('vote');
+    // Les robots vivants ont déjà voté ; seul l'humain manque.
+    const missing = st().vote.voters.filter((id: string) => st().playersById[id].alive && st().vote.ballots[id] === undefined);
+    expect(missing).toEqual(st().playersById[human!.id].alive ? [human!.id] : []);
+  });
+
+  it('retirer les robots au lobby', () => {
+    const { mj } = setup();
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.addBots', count: 3 } });
+    expect(mj.lastView().state.players).toHaveLength(3);
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.removeBots' } });
+    expect(mj.lastView().state.players).toHaveLength(0);
   });
 });

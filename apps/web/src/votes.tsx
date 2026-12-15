@@ -17,6 +17,27 @@ export function gridShape(n: number): { cols: number; rows: number } {
   return { cols, rows: Math.ceil(n / cols) };
 }
 
+/**
+ * TV pendant le choix des loups : tous les joueurs en grand, les morts grisés, pour que les loups
+ * puissent désigner leur victime au MJ du doigt. Aucune information secrète.
+ */
+export function PlayersBoard({ players }: { players: PublicPlayer[] }) {
+  const { cols, rows } = gridShape(players.length);
+  return (
+    <section className="voteboard playersboard">
+      <div className="vb-grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
+        {players.map((p) => (
+          <div key={p.id} className={`vb-card ${p.alive ? '' : 'dead'}`}>
+            <div className="vb-ph"><Pic p={p} cls="vb-photo" /></div>
+            <div className="vb-name">{p.pseudo}</div>
+          </div>
+        ))}
+      </div>
+      <p className="playersboard-hint">Les loups désignent leur victime au MJ, en silence.</p>
+    </section>
+  );
+}
+
 /** Sons du vote : un « toc » à chaque bulletin, un autre quand quelqu'un change d'avis. */
 export function useVoteSounds(ballots: Ballots | null | undefined, key: unknown) {
   const last = useRef<{ key: unknown; ballots: Ballots }>({ key: null, ballots: {} });
@@ -80,9 +101,11 @@ export function VoteBoard({ players, vote, record }: { players: PublicPlayer[]; 
       ? vote!.open
         ? 'Vote secret : votez maintenant !'
         : 'Débat en cours'
-      : vote!.round === 2
-        ? 'Second tour'
-        : 'Qui est le loup\u00a0?';
+      : vote!.allIn
+        ? 'Tout le monde a voté\u00a0!'
+        : vote!.round === 2
+          ? 'Second tour'
+          : 'Qui est le loup\u00a0?';
   const counts = new Map(players.map((p) => [p.id, hidden ? 0 : votersOf(p.id).length]));
   const top = Math.max(0, ...counts.values());
   const { cols, rows } = gridShape(players.length);

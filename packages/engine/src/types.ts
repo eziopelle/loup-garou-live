@@ -22,6 +22,9 @@ export const DURATION_KEYS = [
   'loversMeet',
   'loversReturn',
   'seer',
+  'seerReturn',
+  'fox',
+  'guard',
   'wolves',
   'wolvesReturn',
   'colossus',
@@ -49,6 +52,15 @@ export interface GameConfig {
   durations: Durations;
   /** Vote secret : pas de vote en direct ; à la fin du débat, chacun a quelques secondes pour voter, puis tout est dévoilé. */
   secretVote?: boolean;
+  /** Qui anime la partie (compte du village choisi par le MJ) : affiché sur la TV, les téléphones et l'écran MJ. */
+  master?: GameMaster | null;
+}
+
+/** Maître du jeu affiché : prénom et photo de son compte. */
+export interface GameMaster {
+  name: string;
+  photoUrl: string | null;
+  accountId?: string | null;
 }
 
 export type DeathCause =
@@ -80,6 +92,8 @@ export interface Player {
   publicTag: string | null;
   /** Mémoire propre au rôle (potions utilisées, bouclier de l'Ancien...). */
   roleState: Record<string, unknown>;
+  /** Joueur fictif du mode essai : le serveur le fait jouer au hasard. */
+  bot?: boolean;
 }
 
 export interface PendingDeath {
@@ -221,7 +235,7 @@ export interface Cue {
 }
 
 export type Command =
-  | { type: 'player.join'; playerId: PlayerId; pseudo: string; photoUrl?: string | null }
+  | { type: 'player.join'; playerId: PlayerId; pseudo: string; photoUrl?: string | null; bot?: boolean }
   | { type: 'player.leave'; playerId: PlayerId }
   | { type: 'player.connection'; playerId: PlayerId; connected: boolean }
   | { type: 'player.action'; playerId: PlayerId; actionType: string; targetId?: string; targetIds?: string[] }
@@ -229,6 +243,7 @@ export type Command =
   | { type: 'dead.chat'; playerId: PlayerId; text: string }
   | { type: 'mj.config'; config: Partial<GameConfig> }
   | { type: 'mj.kick'; playerId: PlayerId }
+  | { type: 'mj.master'; master: GameMaster | null }
   | { type: 'mj.start'; seed: number }
   | { type: 'mj.action'; actionType: string; targetId?: string; targetIds?: string[] }
   | { type: 'mj.tieBreak'; mode: 'revote' }
@@ -240,6 +255,7 @@ export type Command =
 
 export type ErrorCode =
   | 'NOT_IN_LOBBY'
+  | 'BAD_MASTER'
   | 'NOT_RUNNING'
   | 'PSEUDO_TAKEN'
   | 'PLAYER_EXISTS'

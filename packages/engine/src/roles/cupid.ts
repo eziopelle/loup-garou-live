@@ -1,4 +1,4 @@
-import type { RoleDefinition } from '../definitions.js';
+import { PRE_DAWN_LABEL, type RoleDefinition } from '../definitions.js';
 import { alivePlayers, alivePlayersWithRole, player, roomOf } from '../helpers.js';
 
 export const cupid: RoleDefinition = {
@@ -43,18 +43,18 @@ export const cupid: RoleDefinition = {
       act: 'loversMeet',
       input: 'none',
       instruction: (s, actor, d) => {
-        const mover = player(s, d.mover as string);
         const host = player(s, d.host as string);
-        return actor === mover.id
-          ? `Tu es amoureux de ${host.pseudo} ! Rejoins-le sans bruit : ${roomOf(s, host.roomId!)?.name ?? ''}.`
-          : `Tu es amoureux de ${mover.pseudo} ! Reste dans ta pièce : il vient te rejoindre.`;
+        // Surprise : on ne dit pas qui, seulement où aller (ou qu'on vient à soi).
+        return actor === d.mover
+          ? `Cupidon t’a frappé de sa flèche ! Rejoins sans bruit la pièce ${roomOf(s, host.roomId!)?.name ?? ''} : ton amoureux t’y attend.`
+          : 'Cupidon t’a frappé de sa flèche ! Reste dans ta pièce : ton amoureux vient te rejoindre.';
       },
       onStart: (s, ctx, d) => ctx.setLocation(d.mover as string, player(s, d.host as string).roomId!),
     },
     {
       id: 'cupid.return',
       label: "L'amoureux regagne sa chambre",
-      publicLabel: 'La nuit se termine',
+      publicLabel: PRE_DAWN_LABEL,
       phase: 'night',
       actors: (_s, d) => [d.mover as string],
       act: 'loversReturn',

@@ -3,3 +3,8 @@ dist/
 coverage/
 .wrangler/
 *.log
+# Illustrations des rôles et dos de carte : déployées depuis l'ordinateur, jamais dans le dépôt public
+apps/web/public/roles/*.jpg
+apps/web/public/roles/*.png
+apps/web/public/roles/*.webp
+apps/web/public/card-back.*

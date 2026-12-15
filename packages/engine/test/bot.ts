@@ -27,7 +27,7 @@ export function rng(seed: number) {
 }
 export type Rng = ReturnType<typeof rng>;
 
-const SPECIALS = ['seer', 'witch', 'little-girl', 'cupid', 'hunter', 'scapegoat', 'idiot', 'elder', 'colossus', 'bear-tamer', 'angel', 'maid'];
+const SPECIALS = ['seer', 'guard', 'fox', 'witch', 'little-girl', 'cupid', 'hunter', 'scapegoat', 'idiot', 'elder', 'colossus', 'bear-tamer', 'angel', 'maid'];
 
 export function randomComposition(r: Rng, n: number): Record<string, number> {
   const counts: Record<string, number> = {};

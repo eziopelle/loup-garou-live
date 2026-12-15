@@ -1,5 +1,5 @@
 import type { EngineCtx, RoleDefinition, StepDefinition } from './definitions.js';
-import { DEFAULT_DURATIONS } from './durations.js';
+import { ALL_VOTED_SECONDS, DEFAULT_DURATIONS, dawnRevealMs } from './durations.js';
 import { alivePlayers, allPlayers, bedrooms, player, roomOf } from './helpers.js';
 
 const roomName = (s: GameState, id: PlayerId) => roomOf(s, player(s, id).roomId ?? '')?.name ?? 'ta chambre';
@@ -209,6 +209,13 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
           return;
         }
         let final = opts?.final ?? false;
+        // Protections (Salvateur) : avant le hook de la victime, pour qu'un Ancien protégé garde son bouclier.
+        if (!final) {
+          for (const q of allPlayers(s)) {
+            const protect = q.alive ? roleOfPlayer(q)?.hooks?.onAnyNightKill : undefined;
+            if (protect?.(s, q.id, id, cause, ctx)) return;
+          }
+        }
         const hook = roleOfPlayer(p)?.hooks?.onNightKill;
         if (hook) {
           const r = hook(s, id, cause, ctx);
@@ -250,7 +257,8 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
         if (a === b) return;
         player(s, a).loverId = b;
         player(s, b).loverId = a;
-        ctx.emit('lovers', { a, b }, { to: 'players', ids: [a, b] });
+        // Seul le MJ l'apprend tout de suite : les amoureux découvrent qui ils aiment en se retrouvant.
+        ctx.emit('lovers', { a, b }, { to: 'mj' });
       },
       setCanVote(id, canVote) {
         player(s, id).canVote = canVote;
@@ -760,6 +768,7 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
           loverId: null,
           publicTag: null,
           roleState: {},
+          ...(cmd.bot ? { bot: true } : {}),
         };
         emit(s, at, out, 'player.joined', { playerId: cmd.playerId, pseudo }, { to: 'all' });
         return;
@@ -786,6 +795,15 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
         if (c.durations) s.config.durations = { ...s.config.durations, ...c.durations };
         if (c.secretVote !== undefined) s.config.secretVote = Boolean(c.secretVote);
         emit(s, at, out, 'config', { config: s.config }, { to: 'all' });
+        return;
+      }
+      case 'mj.master': {
+        const m = cmd.master;
+        if (m && !String(m.name ?? '').trim()) fail('BAD_MASTER', 'Prénom du maître du jeu manquant');
+        s.config.master = m
+          ? { name: String(m.name).trim().slice(0, 40), photoUrl: typeof m.photoUrl === 'string' && m.photoUrl.startsWith('/api/') ? m.photoUrl : null, accountId: m.accountId ?? null }
+          : null;
+        emit(s, at, out, 'master', { master: s.config.master }, { to: 'all' });
         return;
       }
       case 'mj.start': {
@@ -845,6 +863,14 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
           fail('INVALID_TARGET', 'Ce joueur ne fait pas partie des candidats');
         v.ballots[voter.id] = cmd.targetId; // le dernier vote remplace le précédent
         emit(s, at, out, 'vote.cast', { voterId: voter.id, targetId: cmd.targetId }, { to: 'mj' });
+        // Tout le monde a voté : le timer fond à 15 s (à main levée) ou se termine (vote secret).
+        const allIn = v.voters.every((id) => !player(s, id).alive || v.ballots[id] !== undefined);
+        const cap = at + (st.sub === 'return' ? 0 : ALL_VOTED_SECONDS * 1000);
+        if (allIn && s.deadline > cap) {
+          s.deadline = cap;
+          emit(s, at, out, 'vote.allIn', { key: st.key }, { to: 'all' });
+          emit(s, at, out, 'timer', { key: st.key, deadline: s.deadline, paused: false }, { to: 'all' });
+        }
         return;
       }
       case 'mj.tieBreak': {
@@ -927,10 +953,12 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
         if (cmd.kind === 'dawn.reveal') {
           if (st.defId !== 'dawn') fail('INVALID_ACTION', "Il n'y a rien à annoncer pour l'instant");
           s.flags.dawnHold = false;
-          // Laisse le temps à l'animation avant le vote.
-          const minimum = 40_000;
-          if (s.pausedRemaining !== null) s.pausedRemaining = Math.max(s.pausedRemaining, minimum);
-          else if (s.deadline !== null) s.deadline = Math.max(s.deadline, at + minimum);
+          // Le vote démarre dès la fin de l'animation des morts, sans attente.
+          const lastDawn = [...s.log].reverse().find((e) => e.type === 'dawn')?.seq ?? 0;
+          const deaths = s.log.filter((e) => e.type === 'death' && e.seq > lastDawn).length;
+          const ms = dawnRevealMs(deaths);
+          if (s.pausedRemaining !== null) s.pausedRemaining = ms;
+          else s.deadline = at + ms;
           emit(s, at, out, 'timer', { key: st.key, deadline: s.deadline, paused: s.pausedRemaining !== null }, { to: 'all' });
         } else if (!stepEntry(st.defId).def.livingInLobby || st.sub !== 'act') {
           fail('INVALID_ACTION', "Cette étape n'a pas d'animation d'arrivée");

@@ -46,6 +46,12 @@ export interface EngineCtx {
   random(): number;
 }
 
+/**
+ * Étiquette publique des retours dans les chambres juste avant l'aube (amoureux, Voyante) : volontairement
+ * vague, pour ne trahir ni qui bouge ni pourquoi.
+ */
+export const PRE_DAWN_LABEL = 'Le jour va bientôt se lever';
+
 export type TargetKind = 'player' | 'room';
 
 export interface StepDefinition {
@@ -98,6 +104,11 @@ export interface RoleDefinition {
   hooks?: {
     /** 'cancel' = la mort de nuit est annulée (Ancien) ; 'final' = la Sorcière ne peut plus la sauver (Colosse). */
     onNightKill?: (s: GameState, self: PlayerId, cause: DeathCause, ctx: EngineCtx) => 'keep' | 'cancel' | 'final';
+    /**
+     * Appelé pour chaque joueur vivant quand quelqu'un (lui compris) va mourir la nuit, avant le hook
+     * onNightKill de la victime. true = la mort est empêchée (Salvateur).
+     */
+    onAnyNightKill?: (s: GameState, self: PlayerId, victim: PlayerId, cause: DeathCause, ctx: EngineCtx) => boolean;
     onDeath?: (s: GameState, self: PlayerId, cause: DeathCause, ctx: EngineCtx) => void;
     /** Appelé quand le village élimine ce joueur ; false = il survit (Idiot). */
     onVoteElimination?: (s: GameState, self: PlayerId, ctx: EngineCtx) => boolean;

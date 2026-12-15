@@ -24,6 +24,8 @@ export const ROLE_META: Record<string, RoleMeta> = {
   sister: { emoji: '👯‍♀️', tagline: 'Inséparables' },
   elder: { emoji: '🌳', tagline: 'Dur à cuire' },
   colossus: { emoji: '💪', tagline: 'Une force de la nature' },
+  guard: { emoji: '🛡️', tagline: 'Personne ne passe' },
+  fox: { emoji: '🦊', tagline: 'Le nez ne ment jamais' },
 };
 
 export const roleEmoji = (id: string | null | undefined) => (id ? (ROLE_META[id]?.emoji ?? '🎭') : '🎭');

@@ -15,7 +15,9 @@ const toPlan = (v: SpectatorView): PlanView => ({
   phase: v.phase,
   dayNumber: v.dayNumber,
   nightNumber: v.nightNumber,
-  step: v.step ? { key: v.step.key, label: v.step.publicLabel, phase: v.step.phase, sub: v.step.sub } : null,
+  step: v.step
+    ? { key: v.step.key, label: v.step.publicLabel, phase: v.step.phase, sub: v.step.sub, ...(v.step.key.endsWith(':wolves.kill') && v.step.sub === 'act' ? { scene: 'wolves' as const } : {}) }
+    : null,
   timer: v.timer,
   rooms: v.rooms,
   players: v.players.map(({ id, pseudo, photoUrl, roomId, alive, connected, revealedRole, tag }) => ({ id, pseudo, photoUrl, roomId, alive, connected, revealedRole, tag })),
@@ -25,6 +27,7 @@ const toPlan = (v: SpectatorView): PlanView => ({
   dawnHeld: v.dawnHeld,
   cue: v.cue,
   winner: v.winner,
+  master: v.master,
 });
 
 /**
@@ -54,7 +57,7 @@ export function Spectators() {
         <header className="tv-head">
           <Logo size={56} glow />
           <h1 className="tv-title">
-            Spectateurs · {PHASE_LABELS[v.phase] ?? v.phase}
+            {PHASE_LABELS[v.phase] ?? v.phase} {v.nightNumber}
             {v.step && <span className="step-label"> · {v.step.label}</span>}
           </h1>
           <TvTimer v={v} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, planView, playerView, spectatorView } from '../src/index.js';
+import { DEFAULT_DURATIONS, dawnRevealMs, createGame, planView, playerView, spectatorView } from '../src/index.js';
 import { Game, engine, rooms } from './helpers.js';
 
 const BASIC = { werewolf: 2, seer: 1, witch: 1, villager: 2 };
@@ -51,7 +51,7 @@ describe('Lancement et nuit', () => {
     expect(new Set(ps.map((p) => p.roomId)).size).toBe(6);
     expect(ps.filter((p) => p.roleId === 'werewolf')).toHaveLength(2);
     expect(g.stepId).toBe('launch');
-    expect(g.state.deadline! - g.now).toBe(120_000);
+    expect(g.state.deadline! - g.now).toBe(90_000);
   });
 
   it('enchaîne Voyante → Loups → Sorcière, puis l’aube et le vote', () => {
@@ -99,7 +99,7 @@ describe('Lancement et nuit', () => {
     g.state.playersById[witch]!.roleState = { lifeUsed: true, deathUsed: true };
     g.until('witch.potions');
     expect(engine.availableActionTypes(g.state, 'mj')).toEqual([]);
-    expect(g.state.deadline! - g.now).toBe(180_000);
+    expect(g.state.deadline! - g.now).toBe(DEFAULT_DURATIONS.witch * 1000);
   });
 
   it('pas de victime si les loups ne choisissent pas', () => {
@@ -223,7 +223,7 @@ describe('Jour et vote', () => {
     expect(g.stepId).toBe('vote');
     expect(g.state.vote!.round).toBe(2);
     expect(g.state.vote!.candidates.sort()).toEqual([a, b].sort());
-    expect(g.state.deadline! - g.now).toBe(120_000);
+    expect(g.state.deadline! - g.now).toBe(90_000);
     expect(g.err({ type: 'player.vote', playerId: rest[0]!, targetId: rest[1]! })).toBe('INVALID_TARGET');
     g.ok({ type: 'player.vote', playerId: a!, targetId: b! });
     g.ok({ type: 'player.vote', playerId: b!, targetId: a! });
@@ -236,12 +236,41 @@ describe('Jour et vote', () => {
     expect(g.alive(a!)).toBe(false);
   });
 
+  it('quand tout le monde a voté, il ne reste que 15 s ; changer d’avis ne relance pas le timer', () => {
+    const g = Game.started(6, BASIC);
+    g.until('vote');
+    expect(g.state.deadline! - g.now).toBe(180_000);
+    const target = g.state.vote!.candidates[0]!;
+    const voters = g.state.vote!.voters;
+    for (const v of voters.slice(0, -1)) g.ok({ type: 'player.vote', playerId: v, targetId: target });
+    expect(g.state.deadline! - g.now).toBe(180_000);
+    g.now += 10_000;
+    g.ok({ type: 'player.vote', playerId: voters.at(-1)!, targetId: target });
+    expect(g.state.deadline! - g.now).toBe(15_000);
+    expect(g.last!.events.some((e) => e.type === 'vote.allIn' && e.visibility.to === 'all')).toBe(true);
+    g.now += 5_000;
+    g.ok({ type: 'player.vote', playerId: voters[0]!, targetId: null });
+    expect(g.state.deadline! - g.now).toBe(10_000);
+  });
+
+  it('vote secret : dès que tout le monde a voté, le dépouillement commence', () => {
+    const g = Game.lobby(6, BASIC);
+    g.ok({ type: 'mj.config', config: { secretVote: true } });
+    g.ok({ type: 'mj.start', seed: 42 });
+    g.until('vote');
+    g.finishSub();
+    expect(g.state.step!.sub).toBe('return');
+    const target = g.state.vote!.candidates[0]!;
+    for (const v of g.state.vote!.voters) g.ok({ type: 'player.vote', playerId: v, targetId: target });
+    expect(g.stepId).not.toBe('vote');
+  });
+
   it('retour aux chambres puis nouvelle nuit', () => {
     const g = Game.started(6, BASIC);
     g.until('vote');
     g.finishSub();
     expect(g.stepId).toBe('return');
-    expect(g.state.deadline! - g.now).toBe(90_000);
+    expect(g.state.deadline! - g.now).toBe(45_000);
     g.finishSub();
     expect(g.state.phase).toBe('night');
     expect(g.state.nightNumber).toBe(2);
@@ -275,12 +304,12 @@ describe('Pouvoirs du MJ', () => {
     const g = Game.started(6, BASIC);
     g.wait(20_000);
     g.ok({ type: 'mj.control', op: 'pause' });
-    expect(g.state.pausedRemaining).toBe(100_000);
+    expect(g.state.pausedRemaining).toBe(70_000);
     g.wait(500_000);
     expect(g.stepId).toBe('launch'); // le temps est figé
     g.ok({ type: 'mj.control', op: 'addTime', seconds: 30 });
     g.ok({ type: 'mj.control', op: 'resume' });
-    expect(g.state.deadline! - g.now).toBe(130_000);
+    expect(g.state.deadline! - g.now).toBe(100_000);
     g.ok({ type: 'mj.control', op: 'skipStep' });
     expect(g.stepId).toBe('seer.visit');
   });
@@ -316,7 +345,7 @@ describe('Pouvoirs du MJ', () => {
     g.wait(3_600_000);
     expect(g.stepId).toBe('vote');
     g.ok({ type: 'mj.control', op: 'resume' });
-    expect(g.state.deadline! - g.now).toBe(240_000);
+    expect(g.state.deadline! - g.now).toBe(120_000);
   });
 
   it('tuer le dernier loup donne la victoire au village immédiatement', () => {
@@ -394,10 +423,11 @@ describe('Pouvoirs du MJ', () => {
 
   it('reprise après redémarrage : un tick tardif rattrape les deadlines absolues', () => {
     const g = Game.started(6, BASIC);
-    const late = engine.tick(g.state, g.now + 120_000 + 120_000 + 5_000).state;
-    // lancement (2 min) puis Voyante (2 min) écoulés : on est aux loups, démarrés à l'heure prévue
+    const d = DEFAULT_DURATIONS;
+    const late = engine.tick(g.state, g.now + (d.launch + d.seer) * 1000 + 5_000).state;
+    // lancement puis Voyante écoulés : on est aux loups, démarrés à l'heure prévue
     expect(late.step!.defId).toBe('wolves.kill');
-    expect(late.deadline).toBe(g.now + 240_000 + 180_000);
+    expect(late.deadline).toBe(g.now + (d.launch + d.seer + d.wolves) * 1000);
   });
 });
 
@@ -442,21 +472,25 @@ describe('Mise en scène du MJ', () => {
     expect(g.state.playersById[victim]!.alive).toBe(false);
   });
 
-  it('mj.cue révèle les morts, déclenche l’animation et laisse 40 s avant le vote', () => {
+  it('mj.cue révèle les morts, déclenche l’animation, puis le vote démarre dès qu’elle est finie', () => {
     const { g, victim } = dawnWithVictim();
-    g.wait(50_000);
+    g.wait(5_000);
     g.ok({ type: 'mj.cue', kind: 'dawn.reveal' });
     expect(g.state.flags.dawnHold).toBe(false);
-    expect(g.state.deadline! - g.now).toBeGreaterThanOrEqual(40_000);
+    // Un mort : 6,6 s d'intro + 9,8 s + 3 s de bilan, au lieu des 55 s restantes.
+    expect(g.state.deadline! - g.now).toBe(dawnRevealMs(1));
     const plan = planView(g.state);
     expect(plan.cue?.kind).toBe('dawn.reveal');
     expect(plan.players.find((x) => x.id === victim)!.alive).toBe(false);
     expect(plan.announcements.some((a) => a.type === 'death' && a.payload.playerId === victim)).toBe(true);
-    // Le MJ peut rejouer l'animation : le numéro change, donc les écrans la relancent.
+    // Le MJ peut rejouer l'animation : le numéro change, et le vote attend la fin de la nouvelle animation.
     const first = g.state.cue!.seq;
+    g.wait(4_000);
     g.ok({ type: 'mj.cue', kind: 'dawn.reveal' });
     expect(g.state.cue!.seq).toBeGreaterThan(first);
-    g.until('vote');
+    expect(g.state.deadline! - g.now).toBe(dawnRevealMs(1));
+    g.wait(dawnRevealMs(1));
+    expect(g.stepId).toBe('vote');
     expect(g.err({ type: 'mj.cue', kind: 'dawn.reveal' })).toBe('INVALID_ACTION'); // plus d'aube
   });
 
@@ -497,5 +531,19 @@ describe('Mise en scène du MJ', () => {
     expect(spectatorView(engine, g.state).salon!.actions).toEqual([{ type: 'save', targetId: victim }]);
     // Rien de tout cela n'est dans le plan public.
     expect(JSON.stringify(planView(g.state))).not.toContain('actorStates');
+  });
+});
+
+describe('maître du jeu', () => {
+  it('le MJ choisit qui anime : visible par tous, modifiable à tout moment', () => {
+    const e = engine;
+    let s = createGame({ id: 'g', code: 'ABCDEF' });
+    s = e.reduce(s, { type: 'mj.master', master: { name: 'Victor', photoUrl: '/api/games/ABCDEF/accounts/a1/photo', accountId: 'a1' } }, 0).state;
+    expect(s.config.master).toEqual({ name: 'Victor', photoUrl: '/api/games/ABCDEF/accounts/a1/photo', accountId: 'a1' });
+    expect(planView(s).master?.name).toBe('Victor');
+    // Une adresse de photo externe est refusée (rien ne sort de l'app).
+    s = e.reduce(s, { type: 'mj.master', master: { name: 'Paul', photoUrl: 'https://ailleurs.example/x.jpg' } }, 0).state;
+    expect(s.config.master?.photoUrl).toBeNull();
+    expect(e.reduce(s, { type: 'mj.master', master: { name: '  ', photoUrl: null } }, 0).error?.code).toBe('BAD_MASTER');
   });
 });

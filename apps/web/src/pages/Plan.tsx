@@ -1,4 +1,4 @@
-import type { PlanView, PublicPlayer } from '@lg/engine';
+import type { GameMaster, PlanView, PublicPlayer } from '@lg/engine';
 import { CornersOut, DeviceMobile, Pause } from '@phosphor-icons/react';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -12,7 +12,8 @@ import { MotionToggle, SealOverlay, useIdle, useSealTransition } from '../motion
 import { fmt, useCountdown, useGame } from '../net';
 import { SoundToggle, play, useTvSound } from '../sound';
 import { Sunrise, useSunrise } from '../sunrise';
-import { VoteBoard } from '../votes';
+import { PlayersBoard, VoteBoard } from '../votes';
+import { MasterBadge } from './Join';
 import { useWakeLock } from '../wakelock';
 
 /** Plan public, affiché sur la TV. Aucun secret : la vue serveur ne contient ni rôle de vivant ni déplacement de la Voyante. */
@@ -83,7 +84,8 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
   const voteResult = running && !liveVote && lastVote && lastVote.day === v.dayNumber && !['night', 'launch', 'dawn'].includes(v.phase) ? lastVote : undefined;
   const dawnStage = running && v.phase === 'dawn' && (v.dawnHeld || v.cue?.kind === 'dawn.reveal');
   const { deaths, growl } = deathsOfDawn(v.announcements, v.players);
-  const phaseName = PHASE_LABELS[v.phase] ?? v.phase;
+  // Après le vote (égalité, révélation, retour aux chambres), on reste au « Jour N » : l'étape dit le reste.
+  const phaseName = ['tie', 'reveal', 'reaction', 'return'].includes(v.phase) ? PHASE_LABELS.vote : (PHASE_LABELS[v.phase] ?? v.phase);
   const num = v.phase === 'night' || v.phase === 'launch' ? v.nightNumber : v.dayNumber;
   const title = v.status === 'lobby' ? 'Loup-Garou Live' : v.status === 'over' ? 'Fin de partie' : `${phaseName}${num ? ` ${num}` : ''}`;
   const stepLabel = v.step ? `${v.step.label}${v.step.sub === 'return' ? (v.step.key.endsWith(':vote') ? ' · à vous de voter' : ' · retour') : ''}` : '';
@@ -106,20 +108,22 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
               {title}
               {stepLabel && running && <span className="step-label"> · {stepLabel}</span>}
             </h1>
+            {v.master && <MasterBadge master={v.master} />}
             {running && !drama && <TvTimer v={v} />}
           </header>
         )}
 
         {v.timer.paused && running && <div className="pause-banner big"><Pause weight="fill" /> Partie en pause</div>}
 
-        {v.status === 'lobby' && <LobbyBoard code={code} players={v.players} />}
+        {v.status === 'lobby' && <LobbyBoard code={code} players={v.players} master={v.master} />}
         {v.status === 'over' && <GameOver winner={v.winner} players={v.players} />}
         {liveVote && <VoteBoard players={v.players} vote={liveVote} />}
         {voteResult && <VoteBoard key={`${voteResult.day}:${voteResult.round}`} players={v.players} record={voteResult} />}
         {['tie', 'vote', 'reveal', 'reaction'].includes(v.phase) && running && !liveVote && !voteResult && <DayAnnouncements announcements={v.announcements} players={v.players} />}
         {v.phase === 'dawn' && running && !dawnStage && <DayAnnouncements announcements={v.announcements} players={v.players} />}
 
-        {v.status === 'running' && !liveVote && !voteResult && (
+        {running && v.step?.scene === 'wolves' && !drama && <PlayersBoard players={v.players} />}
+        {v.status === 'running' && !liveVote && !voteResult && v.step?.scene !== 'wolves' && (
           <>
             <div className="tv-stats">
               <span><b>{alive}</b> vivant{alive > 1 ? 's' : ''}</span>
@@ -139,7 +143,7 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
 }
 
 /** Au lobby, la TV sert d'affiche : QR code géant à gauche, les joueurs qui arrivent à droite. */
-function LobbyBoard({ code, players }: { code: string; players: PublicPlayer[] }) {
+function LobbyBoard({ code, players, master }: { code: string; players: PublicPlayer[]; master: GameMaster | null }) {
   const [qr, setQr] = useState('');
   const url = `${location.origin}/join/${code}`;
   useEffect(() => {
@@ -166,7 +170,10 @@ function LobbyBoard({ code, players }: { code: string; players: PublicPlayer[] }
         <div className="lobby-code" aria-label={`Code ${code}`}>{code}</div>
       </div>
       <div className="lobby-players">
-        <h2>{players.length} joueur{players.length > 1 ? 's' : ''} au village</h2>
+        <div className="lobby-players-head">
+          <h2>{players.length} joueur{players.length > 1 ? 's' : ''} au village</h2>
+          {master && <MasterBadge master={master} big />}
+        </div>
         <div className="lobby-mosaic">
           {players.map((p) => (
             <figure key={p.id} className="lobby-p">

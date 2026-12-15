@@ -1,4 +1,6 @@
 import {
+  BOT_NAMES,
+  botMove,
   createEngine,
   createGame,
   isDawnHeld,
@@ -44,6 +46,8 @@ export const EXPIRY_MS = 2 * 24 * 3600 * 1000;
  */
 export class GameHost {
   private cached: GameState | null = null;
+  /** Vrai pendant que les robots du mode essai jouent (évite de les relancer en boucle). */
+  private botting = false;
   constructor(private env: HostEnv) {}
 
   get code(): string {
@@ -76,6 +80,10 @@ export class GameHost {
     this.cached = s;
     this.scheduleAlarm();
     return mjToken;
+  }
+
+  isMjToken(token: string): boolean {
+    return Boolean(token) && token === this.env.store.getMeta('mjToken');
   }
 
   photo(playerId: string): string | null {
@@ -158,6 +166,8 @@ export class GameHost {
   private command(sock: Socket, cmd: Record<string, unknown>) {
     const id = sock.identity();
     const type = String(cmd?.type ?? '');
+    if (id?.kind === 'mj' && type === 'mj.addBots') return this.addBots(sock, Number(cmd.count ?? 1));
+    if (id?.kind === 'mj' && type === 'mj.removeBots') return this.removeBots(sock);
     if (id?.kind === 'mj' && type.startsWith('mj.')) {
       const full = (type === 'mj.start' ? { ...cmd, seed: this.env.randomSeed() } : cmd) as Command;
       this.apply(full, sock, () => {
@@ -173,6 +183,42 @@ export class GameHost {
       return;
     }
     this.send(sock, { t: 'error', code: 'FORBIDDEN', message: 'Commande non autorisée' });
+  }
+
+  /** Mode essai : ajoute des joueurs fictifs, joués au hasard par le serveur. */
+  private addBots(sock: Socket, count: number) {
+    const n = Math.max(1, Math.min(20, Math.floor(count) || 1));
+    const taken = new Set(Object.values(this.state().playersById).map((p) => p.pseudo.toLowerCase()));
+    const names = BOT_NAMES.filter((nm) => !taken.has(nm.toLowerCase()));
+    for (let i = 0; i < n; i++) {
+      const pseudo = names[i];
+      if (!pseudo) return this.send(sock, { t: 'error', code: 'GAME_FULL', message: 'Plus de robot disponible' });
+      if (!this.apply({ type: 'player.join', playerId: `bot-${this.env.randomId()}`, pseudo, bot: true }, sock)) return;
+    }
+  }
+
+  private removeBots(sock: Socket) {
+    const s = this.state();
+    for (const id of s.players.filter((p) => s.playersById[p]?.bot)) {
+      if (!this.apply({ type: 'mj.kick', playerId: id }, sock)) return;
+    }
+  }
+
+  /** Fait jouer les robots du mode essai tant qu'ils ont quelque chose à faire. */
+  private runBots() {
+    if (this.botting) return;
+    this.botting = true;
+    try {
+      for (let i = 0; i < 200; i++) {
+        const cmd = botMove(engine, this.state(), Math.random);
+        if (!cmd) return;
+        const r = engine.reduce(this.state(), cmd, this.env.now());
+        if (r.error) return;
+        this.commit(r);
+      }
+    } finally {
+      this.botting = false;
+    }
   }
 
   /** Oublie un joueur retiré du lobby : jeton supprimé, ses écrans redeviennent invités. */
@@ -246,6 +292,7 @@ export class GameHost {
     this.scheduleAlarm();
     this.dispatchSignals(r.events);
     this.broadcast();
+    this.runBots();
   }
 
   private scheduleAlarm() {

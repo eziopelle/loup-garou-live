@@ -26,7 +26,6 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/play/:code" element={<Play />} />
           <Route path="/mj/:code" element={<Mj />} />
           <Route path="/plan/:code" element={<Plan />} />
-          <Route path="/spectateurs/:code" element={<Spectators />} />
           <Route path="/tv/:code" element={<Spectators />} />
         </Routes>
       </BrowserRouter>

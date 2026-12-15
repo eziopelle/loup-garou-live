@@ -95,6 +95,18 @@ export function journalLines(events: GameEvent[], s: GameState): JournalLine[] {
       case 'elder.shield':
         text = `${name(p.playerId)} (Vieille branche) survit à l’attaque : bouclier utilisé`;
         break;
+      case 'guard.protect':
+        text = `${name(p.guardId)} (Salvateur) protège ${room(p.roomId)} (${name(p.playerId)})`;
+        break;
+      case 'guard.saved':
+        text = `${name(p.playerId)} est protégé(e) par le Salvateur : les loups repartent bredouilles`;
+        break;
+      case 'fox.sniff':
+        text = `${name(p.foxId)} (Renard) flaire ${Array.isArray(p.rooms) ? p.rooms.map(room).join(', ') : '?'} : ${p.found ? 'au moins un loup' : 'aucun loup'}`;
+        break;
+      case 'fox.lost':
+        text = `${name(p.foxId)} (Renard) perd son flair`;
+        break;
       case 'map.move':
         text = `${name(p.playerId)} va dans ${room(p.roomId)}`;
         break;
@@ -137,6 +149,9 @@ export function journalLines(events: GameEvent[], s: GameState): JournalLine[] {
           : p.spared
             ? `${name(p.spared)} est épargné(e)`
             : 'Personne n’est éliminé';
+        break;
+      case 'vote.allIn':
+        text = 'Tout le monde a voté : plus que 15 s pour changer d’avis';
         break;
       case 'vote.restricted':
         text = `Votants autorisés demain : ${names(p.voters)}`;

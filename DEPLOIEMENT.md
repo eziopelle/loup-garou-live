@@ -55,6 +55,36 @@ C'est cette adresse que tu ouvriras sur l'ordinateur du MJ. Les joueurs n'ont pa
 2. Clique sur **Ouvrir le plan (TV)** : le QR code s'affiche en grand.
 3. Scanne-le avec ton téléphone, entre un pseudo et prends le selfie. Ton joueur apparaît sur l'écran du MJ et sur le plan.
 
+## 3 bis. Mettre les participants et leur photo (une seule fois)
+
+Chaque participant peut avoir un compte avec sa photo. À l'arrivée, le téléphone demande « Es-tu l'un de ces participants ? » : on touche son nom, et c'est tout.
+
+1. Crée une partie, puis, sur l'écran du MJ, ouvre **Participants du village**.
+2. Clique sur **Importer des photos** et sélectionne toutes les photos d'un coup. **Le nom du fichier devient le prénom** : `Léa.jpg` crée le compte « Léa », `marie_claire.png` crée « Marie Claire ». Réimporter une photo met à jour le compte du même nom.
+3. En haut du lobby, choisis **qui est le maître du jeu** : son nom et sa photo s'affichent sur la TV, sur les téléphones et sur ton écran.
+
+Quelqu'un qui n'est pas dans la liste touche « Non, je ne suis pas dans la liste » et crée son compte avec un selfie. Les comptes restent d'une partie à l'autre.
+
+Les photos sont gardées sur ton serveur Cloudflare, **pas dans le dépôt GitHub**, qui est public. La liste des prénoms et des photos n'est visible qu'avec un code de partie valide.
+
+La première mise en ligne après cette version crée la base des comptes (migration `v2`) toute seule, sans rien à faire.
+
+## 3 ter. Mettre les illustrations des rôles (facultatif)
+
+1. Sur ton ordinateur, copie les images dans `apps/web/public/roles/`, nommées avec l'identifiant anglais du rôle : `werewolf.jpg`, `seer.jpg`, `witch.jpg`… La liste complète est dans `apps/web/public/roles/LISEZMOI.txt`.
+2. Le dos de carte va dans `apps/web/public/card-back.jpg`.
+3. Lance `pnpm run deploy`.
+
+Ces images ne partent pas sur GitHub : `.gitignore` les exclut, parce que le dépôt est public. Garde-en une copie de ton côté. Un rôle sans image garde son illustration générée.
+
+## 3 quater. Tester seul avec le mode essai
+
+1. Crée une partie sur l'ordinateur et ouvre **TV du salon** dans un autre onglet.
+2. Rejoins la partie avec ton téléphone (ou un autre navigateur).
+3. Dans le lobby du MJ, encart **Mode essai** : clique sur **+5 robots**. Ils apparaissent avec 🤖 sur l'écran du MJ.
+4. Règle les rôles et lance la partie. Les robots votent et agissent au hasard, tout de suite. Si tous les loups sont des robots, ils choisissent eux-mêmes leur victime (pareil pour la Sorcière) ; sinon c'est à toi de saisir, comme MJ.
+5. Utilise **Passer l'étape** pour avancer plus vite. **Retirer les robots** les enlève tous d'un coup, au lobby.
+
 ## 4. Mettre à jour plus tard
 
 Quand une nouvelle version est fusionnée sur GitHub :

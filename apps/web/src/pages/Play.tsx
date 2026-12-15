@@ -1,5 +1,5 @@
-import type { PlayerView, SpectatorView, TargetOption } from '@lg/engine';
-import { Check, ClockCounterClockwise, Ghost, HandTap, Heart, MapPin, MapTrifold, MoonStars, Pause, Couch, Television, UsersThree } from '@phosphor-icons/react';
+import { PRE_DAWN_LABEL, type PlayerView, type SpectatorView, type TargetOption } from '@lg/engine';
+import { Check, ClockCounterClockwise, Ghost, HandTap, Heart, MapPin, MapTrifold, MoonStars, Pause, Couch, ShieldCheck, SunHorizon, Television, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Avatar, Logo, Signature } from '../brand';
@@ -14,6 +14,7 @@ import { FlipCard, roleEmoji } from '../roles';
 import { play } from '../sound';
 import { Sunrise, useSunrise } from '../sunrise';
 import { Sheet, VoteHistory } from '../votes';
+import { MasterBadge } from './Join';
 import { useWakeLock } from '../wakelock';
 
 type View = PlayerView & { spectators?: SpectatorView };
@@ -40,7 +41,7 @@ export function Play() {
   if (!v || v.kind !== 'player') return <main><p className="muted">Connexion…</p></main>;
 
   return (
-    <main className="phone">
+    <main className={`phone ${v.status === 'running' && (v.myStep || v.vote || !v.me.alive) ? 'busy' : ''}`}>
       {sun && <Sunrise />}
       <header className="phone-head">
         <Logo size={30} />
@@ -64,20 +65,23 @@ export function Play() {
             <LookAtTv />
           ) : (
             <>
-              {v.vote && v.me.alive ? <NightLine v={v} /> : <><DawnOrDay v={v} /><LastVote v={v} /></>}
-              {v.phase === 'launch' && <RolePanel v={v} />}
-              {!v.me.alive && !v.myStep ? (
-                <Dead v={v} cmd={game.cmd} />
-              ) : v.myStep ? (
-                <MyStep v={v} cmd={game.cmd} />
-              ) : v.vote ? (
-                <Vote v={v} cmd={game.cmd} />
-              ) : (
-                <Neutral v={v} />
-              )}
+              {/* En haut : ce qui se passe, le plus compact possible. */}
+              <section className="phone-status">
+                {v.vote && v.me.alive ? <NightLine v={v} /> : <><DawnOrDay v={v} /><LastVote v={v} /></>}
+                {!v.me.alive && !v.myStep ? (
+                  <Dead v={v} cmd={game.cmd} />
+                ) : v.myStep ? (
+                  <MyStep v={v} cmd={game.cmd} />
+                ) : v.vote ? (
+                  <Vote v={v} cmd={game.cmd} />
+                ) : (
+                  <Neutral v={v} />
+                )}
+              </section>
+              {/* Au centre : la carte de rôle. */}
+              <section className="phone-card"><RolePanel v={v} /></section>
             </>
           )}
-          {v.phase !== 'launch' && !verdict && !dawnShow && <RolePanel v={v} />}
         </>
       )}
       <Signature />
@@ -106,6 +110,7 @@ function Lobby({ v, leave }: { v: View; leave: () => void }) {
   return (
     <>
       <h1>En attente du MJ…</h1>
+      {v.master && <MasterBadge master={v.master} />}
       <p className="muted">{v.players.length} joueur{v.players.length > 1 ? 's' : ''} au village</p>
       <InstallHint />
       <div className="mosaic">
@@ -126,6 +131,15 @@ function Lobby({ v, leave }: { v: View; leave: () => void }) {
 /** Écran neutre : rien ne distingue un joueur réveillé d'un autre pour quelqu'un qui regarderait. */
 function Neutral({ v }: { v: View }) {
   const night = v.phase === 'night' || v.phase === 'launch' || v.phase === 'return';
+  if (v.phase === 'night' && v.step?.label === PRE_DAWN_LABEL) {
+    return (
+      <div className="neutral is-night">
+        <span className="neutral-icon"><SunHorizon /></span>
+        <p className="neutral-title">{PRE_DAWN_LABEL}…</p>
+        <p className="muted">Ne bouge pas de ta pièce, garde les yeux fermés.</p>
+      </div>
+    );
+  }
   return (
     <div className={`neutral ${night ? 'is-night' : ''}`}>
       <span className="neutral-icon">{night ? <MoonStars /> : <Couch />}</span>
@@ -163,19 +177,6 @@ function NightLine({ v }: { v: View }) {
     <p className="night-line">
       <Ghost weight="fill" /> Cette nuit : {deaths.map((d, i) => <span key={d.id}>{i > 0 && ', '}<b>{d.pseudo}</b>{d.role ? ` (${roleName(d.role)})` : ''}</span>)}
     </p>
-  );
-}
-
-/** Grande carte « ta pièce » pour l'étape où l'on rejoint sa chambre. */
-function RoomHero({ v }: { v: View }) {
-  const room = v.rooms.find((r) => r.id === v.me.roomId);
-  if (!room) return null;
-  return (
-    <div className="roomhero">
-      <span className="rh-label"><MapPin weight="fill" /> Rejoins ta pièce</span>
-      <span className="rh-num">{room.number}</span>
-      <span className="rh-name">{room.name}</span>
-    </div>
   );
 }
 
@@ -244,14 +245,12 @@ function MyStep({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
       {st.sub === 'return' && <p style={{ fontSize: '1.1rem' }}>Regagne ta pièce sans bruit.</p>}
       {st.goToLobby && st.sub === 'act' && <p className="badge"><Couch /> Salon</p>}
       {(stepId === 'launch' || stepId === 'return' || st.sub === 'return') && (
-        <>
-          <RoomHero v={v} />
-          <PlayerMap v={v} title="La maison" />
-        </>
+        <p className="muted small" style={{ margin: 0 }}>Ta pièce est indiquée en haut ; le plan est dans « La carte », en bas.</p>
       )}
+      {stepId === 'fox.sniff' && <FoxResult v={v} />}
       {st.input === 'player' && st.sub === 'act' && (
         types.length === 0 ? (
-          <p className="muted">Choix enregistré.</p>
+          stepId === 'fox.sniff' ? null : <p className="muted">Choix enregistré.</p>
         ) : (
           <>
             {types.length > 1 && (
@@ -304,6 +303,7 @@ function Vote({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
       {vote.secret && !vote.open && (
         <p className="vote-banner"><b>Débat en cours.</b> À la fin du timer, tu auras quelques secondes pour voter. Prépare ton choix !</p>
       )}
+      {vote.allIn && !vote.secret && <p className="vote-banner hot"><b>Tout le monde a voté !</b> Dernières secondes pour changer d’avis.</p>}
       {vote.secret && vote.open && <p className="vote-banner hot"><b>Vote maintenant !</b> Personne ne voit ton choix avant la fin.</p>}
       {!vote.canVote ? (
         <p className="muted">Tu ne peux pas voter aujourd’hui.</p>
@@ -403,14 +403,16 @@ function Dead({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
  */
 function RolePanel({ v }: { v: View }) {
   const [shown, setShown] = useState(false);
-  const room = v.rooms.find((r) => r.id === v.me.roomId);
   const role = v.me.role;
   if (!role) return null;
   const extra = (
     <>
-      {room && <div><MapPin weight="fill" /> Ta pièce : {room.name}</div>}
       {v.me.lover && <div><Heart weight="fill" /> Amoureux de {v.me.lover.pseudo} ({v.rooms.find((r) => r.id === v.me.lover!.roomId)?.name})</div>}
       {v.me.sisters.map((s) => <div key={s.id}><UsersThree /> Ta sœur : {s.pseudo} ({v.rooms.find((r) => r.id === s.roomId)?.name})</div>)}
+      {role.id === 'fox' && <FoxMemo v={v} />}
+      {role.id === 'guard' && typeof v.me.roleState.protectedRoom === 'string' && (
+        <div><ShieldCheck /> Dernière pièce protégée (nuit {String(v.me.roleState.night)}) : {v.rooms.find((r) => r.id === v.me.roleState.protectedRoom)?.name}</div>
+      )}
     </>
   );
   return (
@@ -424,6 +426,34 @@ function RolePanel({ v }: { v: View }) {
         onPress={{ down: () => { setShown(true); play('whoosh'); }, up: () => setShown(false) }}
       />
       <div className="holdhint"><HandTap /> <b>Maintiens ton doigt</b> sur la carte pour découvrir ton rôle</div>
+    </div>
+  );
+}
+
+type Sniff = { night: number; rooms: string[]; found: boolean };
+
+/** Résultat du flair du Renard pour la nuit en cours, affiché pendant son étape. */
+function FoxResult({ v }: { v: View }) {
+  const sniff = v.me.roleState.sniff as Sniff | undefined;
+  if (!sniff || sniff.night !== v.nightNumber) return null;
+  const names = sniff.rooms.map((id) => v.rooms.find((r) => r.id === id)?.name ?? '?').join(', ');
+  return (
+    <div className={`fox-result ${sniff.found ? 'found' : 'none'}`} role="status">
+      <strong>{sniff.found ? 'Ça sent le loup !' : 'Aucune odeur de loup.'}</strong>
+      <div>{sniff.found ? `Au moins un loup dort dans : ${names}.` : `Personne de louche dans : ${names}. Tu perds ton flair.`}</div>
+    </div>
+  );
+}
+
+/** Mémo du Renard au dos de sa carte : son dernier flair, ou la perte de son pouvoir. */
+function FoxMemo({ v }: { v: View }) {
+  const sniff = v.me.roleState.sniff as Sniff | undefined;
+  if (!sniff) return null;
+  const names = sniff.rooms.map((id) => v.rooms.find((r) => r.id === id)?.name ?? '?').join(', ');
+  return (
+    <div>
+      🦊 Nuit {sniff.night} : {sniff.found ? 'au moins un loup' : 'aucun loup'} dans {names}
+      {v.me.roleState.lost ? ' (flair perdu)' : ''}
     </div>
   );
 }

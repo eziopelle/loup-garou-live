@@ -6,6 +6,8 @@ import { DURATION_LABELS, PHASE_LABELS, ROLES, actionLabel, roleName } from '../
 import { fmt, tokens, useCountdown, useGame } from '../net';
 import { winnerText } from '../components';
 import { BrandBar, Avatar } from '../brand';
+import { MasterBadge } from './Join';
+import { MasterPicker, VillageAdmin } from './MjVillage';
 import { roleEmoji } from '../roles';
 import { pendingDefaults, saveDuration } from '../durations';
 import { clock, journalLines, journalText } from '../journal';
@@ -30,11 +32,11 @@ export function Mj() {
       <BrandBar right={<span className="muted small"><span className={`dot ${game.connected ? '' : 'off'}`} />{PHASE_LABELS[s.phase] ?? s.phase}</span>} />
       <h1>🎲 Partie <span className="big">{code}</span></h1>
       <div className="row">
-        <a className="button secondary" href={`/plan/${code}`} target="_blank" rel="noreferrer">🗺️ Plan public (TV)</a>
-        <a className="button secondary" href={`/tv/${code}`} target="_blank" rel="noreferrer">🎬 TV du salon (mise en scène)</a>
-        <a className="button secondary" href={`/spectateurs/${code}`} target="_blank" rel="noreferrer">👀 Vue spectateurs</a>
+        <a className="button" href={`/tv/${code}`} target="_blank" rel="noreferrer">📺 TV du salon</a>
+        <a className="button secondary" href={`/plan/${code}`} target="_blank" rel="noreferrer">🗺️ Plan</a>
       </div>
       {game.error && <div className="error">{game.error.message}</div>}
+      {s.status !== 'lobby' && s.config.master && <MasterBadge master={s.config.master} />}
       {s.status === 'lobby' ? <Lobby v={v} code={code} cmd={game.cmd} /> : <Running v={v} cmd={game.cmd} journal={game.journal} code={code} />}
     </main>
   );
@@ -49,6 +51,7 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
   }, [joinUrl]);
 
   const config = (patch: object) => cmd({ type: 'mj.config', config: patch });
+  const bots = s.players.filter((id) => s.playersById[id]?.bot).length;
   // Nouvelle partie : on reprend les durées que le MJ a retouchées lors des parties précédentes.
   const applied = useRef(false);
   useEffect(() => {
@@ -72,6 +75,7 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
 
   return (
     <>
+      <MasterPicker code={code} master={s.config.master ?? null} players={s.players.map((id) => s.playersById[id]!)} cmd={cmd} />
       <div className="card row" style={{ alignItems: 'flex-start' }}>
         {qr && <img src={qr} alt="QR code pour rejoindre" width={180} height={180} style={{ borderRadius: 8 }} />}
         <div>
@@ -87,12 +91,24 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
           return (
             <div className="player" key={id}>
               <Avatar p={p} className="avatar" />
-              <div><span className={`dot ${p.connected ? '' : 'off'}`} />{p.pseudo}</div>
+              <div><span className={`dot ${p.connected ? '' : 'off'}`} />{p.bot ? '🤖 ' : ''}{p.pseudo}</div>
               <button className="secondary small" onClick={() => cmd({ type: 'mj.kick', playerId: id })}>Retirer</button>
             </div>
           );
         })}
       </div>
+
+      <div className="card trial">
+        <h3 style={{ marginTop: 0 }}>🤖 Mode essai</h3>
+        <p className="muted">Pour tester seul : ajoute des joueurs fictifs. Ils votent et agissent au hasard, tout de suite. Si tous les loups sont des robots, ils choisissent aussi leur victime (pareil pour la Sorcière).</p>
+        <div className="row">
+          <button className="secondary" onClick={() => cmd({ type: 'mj.addBots', count: 1 })}>+1 robot</button>
+          <button className="secondary" onClick={() => cmd({ type: 'mj.addBots', count: 5 })}>+5 robots</button>
+          {bots > 0 && <button className="secondary" onClick={() => cmd({ type: 'mj.removeBots' })}>Retirer les {bots} robots</button>}
+        </div>
+      </div>
+
+      <VillageAdmin code={code} />
 
       <h2>Salles</h2>
       <div className="card">
@@ -275,7 +291,7 @@ function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => vo
             const p = s.playersById[id]!;
             return (
               <tr key={id} style={{ opacity: p.alive ? 1 : 0.45 }}>
-                <td><span className={`dot ${p.connected ? '' : 'off'}`} />{p.pseudo}</td>
+                <td><span className={`dot ${p.connected ? '' : 'off'}`} />{p.bot ? '🤖 ' : ''}{p.pseudo}</td>
                 <td>{roleEmoji(p.roleId)} {roleName(p.roleId)}</td>
                 <td>{roomName(p.roomId)}</td>
                 <td>{roomName(v.map[id] ?? null)}</td>
