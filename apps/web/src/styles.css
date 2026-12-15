@@ -783,3 +783,8 @@ main.phone .vote-pick { min-height: 0; padding: 4px; gap: 3px; font-size: .78rem
 main.phone .vote-pick.on { padding: 3px; }
 main.phone .vote-title { font-size: 1.1rem; margin-bottom: 6px; }
 main.phone .vote-pick .vp-face { aspect-ratio: 4 / 3; }
+/* TV du salon, choix des loups : les morts en grisé. */
+.cine .candidates .cand.dead { animation: none; opacity: .3; filter: grayscale(1); }
+.cine .candidates.all-players { max-width: 92vw; gap: clamp(14px, 2vw, 32px); }
+.cine .candidates.all-players .cand { width: clamp(110px, 11vw, 200px); font-size: clamp(1rem, 1.5vw, 1.6rem); }
+.cine .candidates.all-players .cand img, .cine .candidates.all-players .cand .face-ph { font-size: clamp(2.2rem, 4vw, 4.4rem); display: flex; align-items: center; justify-content: center; }

@@ -40,15 +40,8 @@ function WolvesStage({ salon }: { salon: SalonInfo }) {
   const candidates = salon.targets.kill ?? [];
   const chosen = victimId ? candidates.find((c) => c.id === victimId) : undefined;
 
-  if (!salon.cue && !chosen)
-    return (
-      <Cine variant="wolves">
-        <div className="eyes"><Eyes weight="fill" /></div>
-        <div className="big-text">Les loups-garous descendent au salon…</div>
-        <div className="sub-text">Silence, ils arrivent…</div>
-      </Cine>
-    );
-  if (beat === 0 && !chosen)
+  // Animation d'arrivée lancée par le MJ ; avant elle et après, la TV montre tous les joueurs.
+  if (salon.cue && beat === 0 && !chosen)
     return (
       <Cine variant="wolves" back={<span className="vignette" />}>
         <Big cls="wolf beat"><PawPrint /></Big>
@@ -58,10 +51,11 @@ function WolvesStage({ salon }: { salon: SalonInfo }) {
     );
   return (
     <Cine variant="wolves">
-      <div className="big-text">{chosen ? 'Les loups ont choisi leur proie' : 'Qui sera leur proie ?'}</div>
-      <div className="candidates">
-        {candidates.map((c) => (
-          <div key={c.id} className={`cand ${chosen?.id === c.id ? 'chosen' : ''}`} style={chosen && chosen.id !== c.id ? { opacity: 0.35, animation: 'none' } : undefined}>
+      <div className="big-text">{chosen ? 'Les loups ont choisi leur proie' : salon.cue ? 'Qui sera leur proie ?' : 'Les loups-garous descendent au salon…'}</div>
+      {/* Tous les joueurs : les vivants, et les morts en grisé. */}
+      <div className="candidates all-players">
+        {salon.players.map((c) => (
+          <div key={c.id} className={`cand ${c.alive ? '' : 'dead'} ${chosen?.id === c.id ? 'chosen' : ''}`} style={chosen && chosen.id !== c.id && c.alive ? { opacity: 0.35, animation: 'none' } : undefined}>
             <FaceImg f={c} />
             {c.pseudo}
           </div>

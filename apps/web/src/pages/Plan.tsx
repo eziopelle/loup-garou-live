@@ -84,7 +84,8 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
   const voteResult = running && !liveVote && lastVote && lastVote.day === v.dayNumber && !['night', 'launch', 'dawn'].includes(v.phase) ? lastVote : undefined;
   const dawnStage = running && v.phase === 'dawn' && (v.dawnHeld || v.cue?.kind === 'dawn.reveal');
   const { deaths, growl } = deathsOfDawn(v.announcements, v.players);
-  const phaseName = PHASE_LABELS[v.phase] ?? v.phase;
+  // Après le vote (égalité, révélation, retour aux chambres), on reste au « Jour N » : l'étape dit le reste.
+  const phaseName = ['tie', 'reveal', 'reaction', 'return'].includes(v.phase) ? PHASE_LABELS.vote : (PHASE_LABELS[v.phase] ?? v.phase);
   const num = v.phase === 'night' || v.phase === 'launch' ? v.nightNumber : v.dayNumber;
   const title = v.status === 'lobby' ? 'Loup-Garou Live' : v.status === 'over' ? 'Fin de partie' : `${phaseName}${num ? ` ${num}` : ''}`;
   const stepLabel = v.step ? `${v.step.label}${v.step.sub === 'return' ? (v.step.key.endsWith(':vote') ? ' · à vous de voter' : ' · retour') : ''}` : '';

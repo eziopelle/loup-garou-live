@@ -357,6 +357,8 @@ export interface SalonInfo {
   actions: { type: string; targetId: PlayerId | null }[];
   /** Victimes désignées cette nuit (visibles de la Sorcière). */
   victims: (Face & { final: boolean })[];
+  /** Tous les joueurs, vivants et morts (grille de la TV pendant le choix des loups). */
+  players: (Face & { alive: boolean })[];
   cue: ActiveCue | null;
 }
 
@@ -403,6 +405,7 @@ export function spectatorView(engine: Engine, s: GameState): SpectatorView {
       targets: Object.fromEntries(types.map((t) => [t, engine.targetsFor(s, 'mj', t).map(face)])),
       actions: s.step.actions.map((a) => ({ type: a.type, targetId: a.targetId ?? null })),
       victims: s.pendingDeaths.map((d) => ({ ...face(d.playerId), final: d.final })),
+      players: s.players.map((id) => ({ ...face(id), alive: player(s, id).alive })),
       cue: activeCue(s),
     };
   }
