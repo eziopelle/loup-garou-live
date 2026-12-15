@@ -33,7 +33,7 @@ pnpm run deploy        # déploiement sur Cloudflare (offre gratuite), voir DEPL
 - `/play/:code` : téléphone du joueur (reconnexion automatique par jeton)
 - `/mj/:code` : MJ (QR code, joueurs en direct, salles, composition, timers, lancement ; en partie : pause, ajout de temps, passer une étape, tuer, ressusciter, journal lisible et téléchargeable)
 - `/plan/:code` : plan public pour la TV (QR code géant au lobby, pièces et occupants, morts au salon, timer, pause, plein écran)
-- `/spectateurs/:code` : vue spectateurs pour la TV, depuis l'ordinateur du MJ
+- `/tv/:code` : TV du salon, depuis l'ordinateur du MJ (plan public, mise en scène du salon, ou vue spectateurs avec rôles et positions quand seuls les morts regardent)
 
 ## Le moteur en bref
 
