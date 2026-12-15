@@ -57,7 +57,7 @@ export function Spectators() {
         <header className="tv-head">
           <Logo size={56} glow />
           <h1 className="tv-title">
-            Spectateurs · {PHASE_LABELS[v.phase] ?? v.phase}
+            {PHASE_LABELS[v.phase] ?? v.phase} {v.nightNumber}
             {v.step && <span className="step-label"> · {v.step.label}</span>}
           </h1>
           <TvTimer v={v} />

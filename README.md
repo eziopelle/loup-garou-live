@@ -1,6 +1,6 @@
 # Loup-Garou Live
 
-Application web temps réel pour jouer au Loup-Garou dans une vraie maison : chaque joueur est seul dans une pièce avec son téléphone, le MJ pilote depuis un ordinateur, et une TV affiche le plan public (et la vue spectateurs pour les morts).
+Application web temps réel pour jouer au Loup-Garou dans une vraie maison : chaque joueur est seul dans une pièce avec son téléphone, le MJ pilote depuis un ordinateur, et la TV du salon affiche le plan, les mises en scène et, la nuit, les rôles pour les morts.
 
 ## Organisation
 
@@ -8,7 +8,7 @@ Application web temps réel pour jouer au Loup-Garou dans une vraie maison : cha
 |---|---|---|
 | `packages/engine` | Moteur de jeu pur : machine à états, rôles en plugins, vues filtrées | M1 |
 | `apps/server` | Worker + Durable Object Cloudflare (une partie = un objet, WebSocket, SQLite, alarmes) | M2 |
-| `apps/web` | PWA React + Vite : `/join`, `/play`, `/mj`, `/plan`, `/spectateurs` | M2 |
+| `apps/web` | PWA React + Vite : `/join`, `/play`, `/mj`, `/plan`, `/tv` | M2 |
 
 ## Commandes
 
@@ -32,8 +32,8 @@ pnpm run deploy        # déploiement sur Cloudflare (offre gratuite), voir DEPL
 - `/join/:code` : code ou QR, pseudo, selfie compressé sur le téléphone
 - `/play/:code` : téléphone du joueur (reconnexion automatique par jeton)
 - `/mj/:code` : MJ (QR code, joueurs en direct, salles, composition, timers, lancement ; en partie : pause, ajout de temps, passer une étape, tuer, ressusciter, journal lisible et téléchargeable)
-- `/plan/:code` : plan public pour la TV (QR code géant au lobby, pièces et occupants, morts au salon, timer, pause, plein écran)
-- `/tv/:code` : TV du salon, depuis l'ordinateur du MJ (plan public, mise en scène du salon, ou vue spectateurs avec rôles et positions quand seuls les morts regardent)
+- `/plan/:code` : le plan seul (QR code géant au lobby, pièces et occupants, morts au salon, timer, pause, plein écran)
+- `/tv/:code` : TV du salon, depuis l'ordinateur du MJ (l'écran affiché en permanence : plan, mises en scène du salon, et la nuit, quand seuls les morts regardent, rôles et positions)
 
 ## Le moteur en bref
 

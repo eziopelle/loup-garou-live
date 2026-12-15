@@ -32,8 +32,8 @@ export function Mj() {
       <BrandBar right={<span className="muted small"><span className={`dot ${game.connected ? '' : 'off'}`} />{PHASE_LABELS[s.phase] ?? s.phase}</span>} />
       <h1>🎲 Partie <span className="big">{code}</span></h1>
       <div className="row">
-        <a className="button secondary" href={`/plan/${code}`} target="_blank" rel="noreferrer">🗺️ Plan public (TV)</a>
-        <a className="button secondary" href={`/tv/${code}`} target="_blank" rel="noreferrer">🎬 TV du salon (mise en scène)</a>
+        <a className="button" href={`/tv/${code}`} target="_blank" rel="noreferrer">📺 TV du salon</a>
+        <a className="button secondary" href={`/plan/${code}`} target="_blank" rel="noreferrer">🗺️ Plan</a>
       </div>
       {game.error && <div className="error">{game.error.message}</div>}
       {s.status !== 'lobby' && s.config.master && <MasterBadge master={s.config.master} />}
