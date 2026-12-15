@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DURATIONS, createGame, planView, playerView, spectatorView } from '../src/index.js';
+import { DEFAULT_DURATIONS, dawnRevealMs, createGame, planView, playerView, spectatorView } from '../src/index.js';
 import { Game, engine, rooms } from './helpers.js';
 
 const BASIC = { werewolf: 2, seer: 1, witch: 1, villager: 2 };
@@ -270,7 +270,7 @@ describe('Jour et vote', () => {
     g.until('vote');
     g.finishSub();
     expect(g.stepId).toBe('return');
-    expect(g.state.deadline! - g.now).toBe(60_000);
+    expect(g.state.deadline! - g.now).toBe(45_000);
     g.finishSub();
     expect(g.state.phase).toBe('night');
     expect(g.state.nightNumber).toBe(2);
@@ -472,21 +472,25 @@ describe('Mise en scène du MJ', () => {
     expect(g.state.playersById[victim]!.alive).toBe(false);
   });
 
-  it('mj.cue révèle les morts, déclenche l’animation et laisse 40 s avant le vote', () => {
+  it('mj.cue révèle les morts, déclenche l’animation, puis le vote démarre dès qu’elle est finie', () => {
     const { g, victim } = dawnWithVictim();
-    g.wait(50_000);
+    g.wait(5_000);
     g.ok({ type: 'mj.cue', kind: 'dawn.reveal' });
     expect(g.state.flags.dawnHold).toBe(false);
-    expect(g.state.deadline! - g.now).toBeGreaterThanOrEqual(40_000);
+    // Un mort : 6,6 s d'intro + 9,8 s + 3 s de bilan, au lieu des 55 s restantes.
+    expect(g.state.deadline! - g.now).toBe(dawnRevealMs(1));
     const plan = planView(g.state);
     expect(plan.cue?.kind).toBe('dawn.reveal');
     expect(plan.players.find((x) => x.id === victim)!.alive).toBe(false);
     expect(plan.announcements.some((a) => a.type === 'death' && a.payload.playerId === victim)).toBe(true);
-    // Le MJ peut rejouer l'animation : le numéro change, donc les écrans la relancent.
+    // Le MJ peut rejouer l'animation : le numéro change, et le vote attend la fin de la nouvelle animation.
     const first = g.state.cue!.seq;
+    g.wait(4_000);
     g.ok({ type: 'mj.cue', kind: 'dawn.reveal' });
     expect(g.state.cue!.seq).toBeGreaterThan(first);
-    g.until('vote');
+    expect(g.state.deadline! - g.now).toBe(dawnRevealMs(1));
+    g.wait(dawnRevealMs(1));
+    expect(g.stepId).toBe('vote');
     expect(g.err({ type: 'mj.cue', kind: 'dawn.reveal' })).toBe('INVALID_ACTION'); // plus d'aube
   });
 

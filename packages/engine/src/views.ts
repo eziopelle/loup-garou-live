@@ -64,6 +64,8 @@ export interface PublicStep {
   label: string;
   phase: Phase;
   sub: 'act' | 'return';
+  /** 'wolves' : les loups choisissent leur victime au salon. */
+  scene?: 'wolves';
 }
 
 export interface Announcement {
@@ -119,8 +121,16 @@ function publicPlayers(s: GameState): PublicPlayer[] {
   });
 }
 
-const publicStep = (s: GameState): PublicStep | null =>
-  s.step ? { key: s.step.key, label: s.step.publicLabel, phase: s.step.phase, sub: s.step.sub } : null;
+/** Étapes dont le nom peut être public ; les autres s'affichent « night » pour ne rien trahir (Costaud…). */
+const PUBLIC_STEP_IDS = new Set(['launch', 'dawn', 'vote', 'tie', 'reveal', 'return']);
+const publicStep = (s: GameState): PublicStep | null => {
+  if (!s.step) return null;
+  const defId = s.step.defId;
+  const step: PublicStep = { key: `${s.step.key.split(':')[0]}:${PUBLIC_STEP_IDS.has(defId) ? defId : 'night'}`, label: s.step.publicLabel, phase: s.step.phase, sub: s.step.sub };
+  // Le tour des loups est déjà annoncé publiquement : la TV montre les joueurs au lieu du plan.
+  if (defId === 'wolves.kill' && s.step.sub === 'act') step.scene = 'wolves';
+  return step;
+};
 
 const announcements = (s: GameState, limit = 30): Announcement[] => {
   // Une mort annulée par le MJ (« Ressusciter ») n'est plus annoncée, et son rôle n'est plus montré.
@@ -200,7 +210,9 @@ export interface PlayerView {
 export function playerView(engine: Engine, s: GameState, id: PlayerId): PlayerView {
   const p = player(s, id);
   const role = p.roleId ? engine.registry.roles.get(p.roleId) : undefined;
-  const lover = p.loverId ? player(s, p.loverId) : null;
+  // Surprise de Cupidon : l'amoureux ne sait qui il aime qu'une fois qu'ils se sont retrouvés.
+  const meeting = s.step?.defId === 'cupid.pair' || (s.step?.defId === 'cupid.meet' && s.step.sub === 'act');
+  const lover = p.loverId && !meeting ? player(s, p.loverId) : null;
   const sisters =
     p.roleId && engine.registry.roles.get(p.roleId)?.exactCount
       ? allPlayers(s)

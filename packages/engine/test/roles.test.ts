@@ -6,7 +6,7 @@ const roomNumber = (g: Game, id: string) =>
   g.state.config.rooms.find((r) => r.id === g.state.playersById[id]!.roomId)!.number;
 
 describe('Cupidon', () => {
-  it('lie deux amoureux, le plus petit numéro rejoint l’autre, 30 s de retour en fin de nuit', () => {
+  it('lie deux amoureux, le plus petit numéro rejoint l’autre, 20 s de retour en fin de nuit', () => {
     const g = Game.started(8, { werewolf: 2, cupid: 1, seer: 1, villager: 4 });
     const cupid = g.one('cupid');
     g.until('cupid.pair');
@@ -57,13 +57,13 @@ describe('Cupidon', () => {
 });
 
 describe('Chasseur', () => {
-  it('tué la nuit, il tire à l’aube pendant 1 min', () => {
+  it('tué la nuit, il tire à l’aube pendant 30 s', () => {
     const g = Game.started(8, { werewolf: 2, hunter: 1, villager: 5 });
     const hunter = g.one('hunter');
     g.until('wolves.kill');
     g.ok({ type: 'mj.action', actionType: 'kill', targetId: hunter });
     g.until('hunter.shoot');
-    expect(g.state.deadline! - g.now).toBe(60_000);
+    expect(g.state.deadline! - g.now).toBe(30_000);
     const target = g.withRole('werewolf')[0]!;
     expect(engine.targetsFor(g.state, hunter, 'shoot')).not.toContain(hunter);
     g.ok({ type: 'player.action', playerId: hunter, actionType: 'shoot', targetId: target });
@@ -154,7 +154,7 @@ describe('Costaud (Colosse)', () => {
     const wolf = g.withRole('werewolf').find((w) => g.state.playersById[w]!.roomId === wolfRooms[0])!;
     g.ok({ type: 'player.action', playerId: colossus, actionType: 'strike', targetId: wolfRooms[0]! });
     expect(g.state.step!.sub).toBe('return');
-    expect(g.state.deadline! - g.now).toBe(30_000);
+    expect(g.state.deadline! - g.now).toBe(20_000);
     g.until('witch.potions');
     expect(engine.targetsFor(g.state, 'mj', 'save')).toEqual([]);
     g.until('vote');
@@ -367,7 +367,7 @@ describe('Renard', () => {
 });
 
 describe('Retours avant l’aube', () => {
-  it('la Voyante reste dans la pièce visitée, puis a 30 s pour rentrer, après l’amoureux ; le public ne voit qu’un message vague', () => {
+  it('la Voyante reste dans la pièce visitée, puis a 20 s pour rentrer, après l’amoureux ; le public ne voit qu’un message vague', () => {
     const g = Game.started(8, { werewolf: 2, cupid: 1, seer: 1, villager: 4 });
     const cupid = g.one('cupid');
     const seer = g.one('seer');
@@ -384,7 +384,7 @@ describe('Retours avant l’aube', () => {
       if (g.state.step?.sub === 'act') {
         order.push(g.stepId!);
         if (g.stepId!.endsWith('.return')) {
-          expect(g.state.deadline! - g.now).toBe(30_000);
+          expect(g.state.deadline! - g.now).toBe(20_000);
           expect(g.state.step.publicLabel).toBe(PRE_DAWN_LABEL);
           expect(planView(g.state).step?.label).toBe(PRE_DAWN_LABEL);
         }
@@ -404,5 +404,43 @@ describe('Retours avant l’aube', () => {
       g.finishSub();
     }
     expect(order).not.toContain('seer.return');
+  });
+});
+
+describe('Surprise de Cupidon', () => {
+  it('les amoureux ne savent qui ils aiment qu’une fois réunis ; celui qui bouge n’a que la pièce', () => {
+    const g = Game.started(8, { werewolf: 2, cupid: 1, villager: 5 });
+    const cupid = g.one('cupid');
+    g.until('cupid.pair');
+    const [a, b] = g.others(cupid) as [string, string];
+    g.ok({ type: 'player.action', playerId: cupid, actionType: 'pair', targetIds: [a, b] });
+    expect(g.last!.events.find((e) => e.type === 'lovers')!.visibility).toEqual({ to: 'mj' });
+    const mover = roomNumber(g, a) < roomNumber(g, b) ? a : b;
+    const host = mover === a ? b : a;
+    const mv = playerView(engine, g.state, mover);
+    const hv = playerView(engine, g.state, host);
+    expect(mv.me.lover).toBeNull();
+    expect(hv.me.lover).toBeNull();
+    const roomName = g.state.config.rooms.find((r) => r.id === g.state.playersById[host]!.roomId)!.name;
+    expect(mv.myStep!.instruction).toContain(roomName);
+    expect(mv.myStep!.instruction).not.toContain(g.state.playersById[host]!.pseudo);
+    expect(hv.myStep!.instruction).not.toContain(g.state.playersById[mover]!.pseudo);
+    g.finishSub();
+    expect(playerView(engine, g.state, mover).me.lover!.id).toBe(host);
+  });
+});
+
+describe('Étape publique', () => {
+  it('la clé publique ne trahit pas l’étape d’un rôle ; la TV sait quand les loups choisissent', () => {
+    const g = Game.started(8, { werewolf: 2, colossus: 1, villager: 5 });
+    g.until('wolves.kill');
+    expect(planView(g.state).step!.scene).toBe('wolves');
+    g.ok({ type: 'mj.action', actionType: 'kill', targetId: g.one('colossus') });
+    expect(planView(g.state).step!.scene).toBeUndefined();
+    g.until('colossus.strike');
+    expect(planView(g.state).step!.key).toMatch(/:night$/);
+    expect(JSON.stringify(planView(g.state))).not.toContain('colossus');
+    g.until('vote');
+    expect(planView(g.state).step!.key).toMatch(/:vote$/);
   });
 });

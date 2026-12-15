@@ -41,7 +41,7 @@ export function Play() {
   if (!v || v.kind !== 'player') return <main><p className="muted">Connexion…</p></main>;
 
   return (
-    <main className="phone">
+    <main className={`phone ${v.status === 'running' && (v.myStep || v.vote || !v.me.alive) ? 'busy' : ''}`}>
       {sun && <Sunrise />}
       <header className="phone-head">
         <Logo size={30} />
@@ -65,20 +65,23 @@ export function Play() {
             <LookAtTv />
           ) : (
             <>
-              {v.vote && v.me.alive ? <NightLine v={v} /> : <><DawnOrDay v={v} /><LastVote v={v} /></>}
-              {v.phase === 'launch' && <RolePanel v={v} />}
-              {!v.me.alive && !v.myStep ? (
-                <Dead v={v} cmd={game.cmd} />
-              ) : v.myStep ? (
-                <MyStep v={v} cmd={game.cmd} />
-              ) : v.vote ? (
-                <Vote v={v} cmd={game.cmd} />
-              ) : (
-                <Neutral v={v} />
-              )}
+              {/* En haut : ce qui se passe, le plus compact possible. */}
+              <section className="phone-status">
+                {v.vote && v.me.alive ? <NightLine v={v} /> : <><DawnOrDay v={v} /><LastVote v={v} /></>}
+                {!v.me.alive && !v.myStep ? (
+                  <Dead v={v} cmd={game.cmd} />
+                ) : v.myStep ? (
+                  <MyStep v={v} cmd={game.cmd} />
+                ) : v.vote ? (
+                  <Vote v={v} cmd={game.cmd} />
+                ) : (
+                  <Neutral v={v} />
+                )}
+              </section>
+              {/* Au centre : la carte de rôle. */}
+              <section className="phone-card"><RolePanel v={v} /></section>
             </>
           )}
-          {v.phase !== 'launch' && !verdict && !dawnShow && <RolePanel v={v} />}
         </>
       )}
       <Signature />
@@ -177,19 +180,6 @@ function NightLine({ v }: { v: View }) {
   );
 }
 
-/** Grande carte « ta pièce » pour l'étape où l'on rejoint sa chambre. */
-function RoomHero({ v }: { v: View }) {
-  const room = v.rooms.find((r) => r.id === v.me.roomId);
-  if (!room) return null;
-  return (
-    <div className="roomhero">
-      <span className="rh-label"><MapPin weight="fill" /> Rejoins ta pièce</span>
-      <span className="rh-num">{room.number}</span>
-      <span className="rh-name">{room.name}</span>
-    </div>
-  );
-}
-
 /** Aube : attente du MJ, puis animation des morts ; sinon les annonces du jour. */
 function DawnOrDay({ v }: { v: View }) {
   if (v.phase === 'dawn' && v.dawnHeld) return <DawnWaiting compact />;
@@ -255,10 +245,7 @@ function MyStep({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
       {st.sub === 'return' && <p style={{ fontSize: '1.1rem' }}>Regagne ta pièce sans bruit.</p>}
       {st.goToLobby && st.sub === 'act' && <p className="badge"><Couch /> Salon</p>}
       {(stepId === 'launch' || stepId === 'return' || st.sub === 'return') && (
-        <>
-          <RoomHero v={v} />
-          <PlayerMap v={v} title="La maison" />
-        </>
+        <p className="muted small" style={{ margin: 0 }}>Ta pièce est indiquée en haut ; le plan est dans « La carte », en bas.</p>
       )}
       {stepId === 'fox.sniff' && <FoxResult v={v} />}
       {st.input === 'player' && st.sub === 'act' && (
@@ -416,12 +403,10 @@ function Dead({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
  */
 function RolePanel({ v }: { v: View }) {
   const [shown, setShown] = useState(false);
-  const room = v.rooms.find((r) => r.id === v.me.roomId);
   const role = v.me.role;
   if (!role) return null;
   const extra = (
     <>
-      {room && <div><MapPin weight="fill" /> Ta pièce : {room.name}</div>}
       {v.me.lover && <div><Heart weight="fill" /> Amoureux de {v.me.lover.pseudo} ({v.rooms.find((r) => r.id === v.me.lover!.roomId)?.name})</div>}
       {v.me.sisters.map((s) => <div key={s.id}><UsersThree /> Ta sœur : {s.pseudo} ({v.rooms.find((r) => r.id === s.roomId)?.name})</div>)}
       {role.id === 'fox' && <FoxMemo v={v} />}

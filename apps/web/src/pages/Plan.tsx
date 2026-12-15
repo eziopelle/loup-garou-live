@@ -12,7 +12,7 @@ import { MotionToggle, SealOverlay, useIdle, useSealTransition } from '../motion
 import { fmt, useCountdown, useGame } from '../net';
 import { SoundToggle, play, useTvSound } from '../sound';
 import { Sunrise, useSunrise } from '../sunrise';
-import { VoteBoard } from '../votes';
+import { PlayersBoard, VoteBoard } from '../votes';
 import { MasterBadge } from './Join';
 import { useWakeLock } from '../wakelock';
 
@@ -121,7 +121,8 @@ export function PlanScreen({ v, code, connected }: { v: PlanView; code: string; 
         {['tie', 'vote', 'reveal', 'reaction'].includes(v.phase) && running && !liveVote && !voteResult && <DayAnnouncements announcements={v.announcements} players={v.players} />}
         {v.phase === 'dawn' && running && !dawnStage && <DayAnnouncements announcements={v.announcements} players={v.players} />}
 
-        {v.status === 'running' && !liveVote && !voteResult && (
+        {running && v.step?.scene === 'wolves' && !drama && <PlayersBoard players={v.players} />}
+        {v.status === 'running' && !liveVote && !voteResult && v.step?.scene !== 'wolves' && (
           <>
             <div className="tv-stats">
               <span><b>{alive}</b> vivant{alive > 1 ? 's' : ''}</span>

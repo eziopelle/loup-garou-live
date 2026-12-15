@@ -1,5 +1,5 @@
 import type { EngineCtx, RoleDefinition, StepDefinition } from './definitions.js';
-import { ALL_VOTED_SECONDS, DEFAULT_DURATIONS } from './durations.js';
+import { ALL_VOTED_SECONDS, DEFAULT_DURATIONS, dawnRevealMs } from './durations.js';
 import { alivePlayers, allPlayers, bedrooms, player, roomOf } from './helpers.js';
 
 const roomName = (s: GameState, id: PlayerId) => roomOf(s, player(s, id).roomId ?? '')?.name ?? 'ta chambre';
@@ -257,7 +257,8 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
         if (a === b) return;
         player(s, a).loverId = b;
         player(s, b).loverId = a;
-        ctx.emit('lovers', { a, b }, { to: 'players', ids: [a, b] });
+        // Seul le MJ l'apprend tout de suite : les amoureux découvrent qui ils aiment en se retrouvant.
+        ctx.emit('lovers', { a, b }, { to: 'mj' });
       },
       setCanVote(id, canVote) {
         player(s, id).canVote = canVote;
@@ -952,10 +953,12 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
         if (cmd.kind === 'dawn.reveal') {
           if (st.defId !== 'dawn') fail('INVALID_ACTION', "Il n'y a rien à annoncer pour l'instant");
           s.flags.dawnHold = false;
-          // Laisse le temps à l'animation avant le vote.
-          const minimum = 40_000;
-          if (s.pausedRemaining !== null) s.pausedRemaining = Math.max(s.pausedRemaining, minimum);
-          else if (s.deadline !== null) s.deadline = Math.max(s.deadline, at + minimum);
+          // Le vote démarre dès la fin de l'animation des morts, sans attente.
+          const lastDawn = [...s.log].reverse().find((e) => e.type === 'dawn')?.seq ?? 0;
+          const deaths = s.log.filter((e) => e.type === 'death' && e.seq > lastDawn).length;
+          const ms = dawnRevealMs(deaths);
+          if (s.pausedRemaining !== null) s.pausedRemaining = ms;
+          else s.deadline = at + ms;
           emit(s, at, out, 'timer', { key: st.key, deadline: s.deadline, paused: s.pausedRemaining !== null }, { to: 'all' });
         } else if (!stepEntry(st.defId).def.livingInLobby || st.sub !== 'act') {
           fail('INVALID_ACTION', "Cette étape n'a pas d'animation d'arrivée");

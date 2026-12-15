@@ -15,7 +15,9 @@ const toPlan = (v: SpectatorView): PlanView => ({
   phase: v.phase,
   dayNumber: v.dayNumber,
   nightNumber: v.nightNumber,
-  step: v.step ? { key: v.step.key, label: v.step.publicLabel, phase: v.step.phase, sub: v.step.sub } : null,
+  step: v.step
+    ? { key: v.step.key, label: v.step.publicLabel, phase: v.step.phase, sub: v.step.sub, ...(v.step.key.endsWith(':wolves.kill') && v.step.sub === 'act' ? { scene: 'wolves' as const } : {}) }
+    : null,
   timer: v.timer,
   rooms: v.rooms,
   players: v.players.map(({ id, pseudo, photoUrl, roomId, alive, connected, revealedRole, tag }) => ({ id, pseudo, photoUrl, roomId, alive, connected, revealedRole, tag })),
