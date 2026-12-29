@@ -35,6 +35,8 @@ pnpm run deploy        # déploiement sur Cloudflare (offre gratuite), voir DEPL
 - `/plan/:code` : le plan seul (QR code géant au lobby, pièces et occupants, morts au salon, timer, pause, plein écran)
 - `/tv/:code` : TV du salon, depuis l'ordinateur du MJ (l'écran affiché en permanence : plan, mises en scène du salon, et la nuit, quand seuls les morts regardent, rôles et positions)
 
+La carte affiche le vrai plan de la maison si `apps/web/public/maison.json` existe (fichier local, jamais dans le dépôt : voir DEPLOIEMENT.md), sinon un schéma avec le salon au centre.
+
 ## Le moteur en bref
 
 - `createEngine()` renvoie `reduce(état, commande, heure)` et `tick(état, heure)` : fonctions pures, horloge injectée, aucune dépendance réseau.

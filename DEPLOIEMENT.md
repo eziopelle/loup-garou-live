@@ -77,7 +77,17 @@ La première mise en ligne après cette version crée la base des comptes (migra
 
 Ces images ne partent pas sur GitHub : `.gitignore` les exclut, parce que le dépôt est public. Garde-en une copie de ton côté. Un rôle sans image garde son illustration générée.
 
-## 3 quater. Tester seul avec le mode essai
+## 3 quater. Mettre le plan de la maison
+
+1. Copie le fichier `maison.json` dans `apps/web/public/`.
+2. Lance `pnpm run deploy`.
+3. Dans le lobby du MJ, section **Salles**, touche les pièces où l'on joue, ou clique sur **Choisir … chambres pour moi**. Le plan s'affiche ensuite sur la TV, sur les téléphones et sur l'écran du MJ.
+
+Comme les illustrations, ce fichier ne part pas sur GitHub : `.gitignore` l'exclut, parce que le dépôt est public et que le plan montre l'intérieur d'une vraie maison. Garde-en une copie. Il est en revanche servi par l'app en ligne, à toute personne qui en connaît l'adresse. Sans ce fichier, l'app affiche sa carte schématique.
+
+Format : `{ "floors": [{ "name", "lvl", "rooms": [{ "id", "name", "type", "x", "y", "w", "h" }], "doors": [{ "room", "wall", "pos", "w", "kind" }] }] }`, en mètres. C'est celui de l'export de l'éditeur « Plan de la maison ».
+
+## 3 quinquies. Tester seul avec le mode essai
 
 1. Crée une partie sur l'ordinateur et ouvre **TV du salon** dans un autre onglet.
 2. Rejoins la partie avec ton téléphone (ou un autre navigateur).

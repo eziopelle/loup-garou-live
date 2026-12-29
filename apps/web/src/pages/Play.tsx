@@ -94,7 +94,6 @@ export function Play() {
       {sheet === 'map' && (
         <Sheet title="La maison" onClose={() => setSheet(null)}>
           <PlayerMap v={v} title="" />
-          <p className="muted small" style={{ textAlign: 'center' }}>Le vrai plan de la maison arrive bientôt.</p>
         </Sheet>
       )}
       {sheet === 'votes' && (
@@ -354,22 +353,34 @@ function LastVote({ v }: { v: View }) {
 function Dead({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
   const sp = v.spectators;
   const [text, setText] = useState('');
+  const [sel, setSel] = useState<string | null>(null);
+  const room = sp?.rooms.find((r) => r.id === sel);
+  const inRoom = sp?.players.filter((p) => p.alive && p.locationId === sel) ?? [];
   const name = (id: string) => v.players.find((p) => p.id === id)?.pseudo ?? '?';
   return (
     <div className="card">
       <h2 style={{ marginTop: 0 }}><Ghost /> Tu es mort·e</h2>
       <p>Rejoins le salon et suis la partie en silence.</p>
       {sp && (
+        <>
         <HouseMap
           compact
           rooms={sp.rooms}
           mode="spectator"
+          selected={sel}
+          onSelect={(id) => setSel(sel === id ? null : id)}
           players={sp.players.map((p) => ({ id: p.id, pseudo: p.pseudo, photoUrl: p.photoUrl, alive: p.alive, roomId: p.locationId }))}
           badge={(mp) => {
             const p = sp.players.find((x) => x.id === mp.id);
             return p ? `${roleEmoji(p.roleId)} ${roleName(p.roleId)}` : null;
           }}
         />
+        <div className="mapinfo muted">
+          {room
+            ? `${room.name} : ${inRoom.map((p) => `${p.pseudo} (${roleEmoji(p.roleId)} ${roleName(p.roleId)})`).join(', ') || 'personne'}`
+            : 'Touche une pièce pour voir qui s’y trouve.'}
+        </div>
+        </>
       )}
       {sp && v.phase === 'vote' && (
         <>
