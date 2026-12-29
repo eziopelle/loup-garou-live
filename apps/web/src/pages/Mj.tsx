@@ -1,4 +1,4 @@
-import { DURATION_KEYS, type DurationKey, type GameEvent, type MjView, type Room } from '@lg/engine';
+import { DURATION_KEYS, placeWords, type DurationKey, type GameEvent, type MjView, type Room } from '@lg/engine';
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -10,7 +10,7 @@ import { MasterBadge } from './Join';
 import { MasterPicker, VillageAdmin } from './MjVillage';
 import { roleEmoji } from '../roles';
 import { HouseMap } from '../housemap';
-import { useHouse, usesHouse } from '../house';
+import { defaultLobby, gameRooms, useHouse, usesHouse } from '../house';
 import { HousePicker } from '../housepicker';
 import { pendingDefaults, saveDuration } from '../durations';
 import { clock, journalLines, journalText } from '../journal';
@@ -35,7 +35,7 @@ export function Mj() {
       <BrandBar right={<span className="muted small"><span className={`dot ${game.connected ? '' : 'off'}`} />{PHASE_LABELS[s.phase] ?? s.phase}</span>} />
       <h1>🎲 Partie <span className="big">{code}</span></h1>
       <div className="row">
-        <a className="button" href={`/tv/${code}`} target="_blank" rel="noreferrer">📺 TV du salon</a>
+        <a className="button" href={`/tv/${code}`} target="_blank" rel="noreferrer">📺 TV {placeWords(s.config.rooms.find((r) => r.isLobby)?.name).of}</a>
         <a className="button secondary" href={`/plan/${code}`} target="_blank" rel="noreferrer">🗺️ Plan</a>
       </div>
       {game.error && <div className="error">{game.error.message}</div>}
@@ -67,6 +67,13 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
   const rooms = s.config.rooms;
   const needed = Math.max(s.players.length, 5);
   const setRooms = (r: Room[]) => config({ rooms: r });
+  // Nouvelle partie avec le plan de la maison : le lieu de réunion par défaut est déjà en place.
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!house || placed.current) return;
+    placed.current = true;
+    if (!rooms.length) setRooms(gameRooms(house, [], defaultLobby(house)?.id, []));
+  }, [house]);
   const counts = s.config.roleCounts;
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
@@ -119,10 +126,10 @@ function Lobby({ v, code, cmd }: { v: MjView; code: string; cmd: (c: unknown) =>
         {house ? (
           <HousePicker house={house} rooms={rooms} needed={needed} onChange={setRooms} />
         ) : (
-          <p className="muted">Une chambre par joueur, plus le salon. Les numéros servent aux voisinages (Montreur d’ours).</p>
+          <p className="muted">Une chambre par joueur, plus le lieu de réunion. Les numéros servent aux voisinages (Montreur d’ours).</p>
         )}
         <table>
-          <thead><tr><th>N°</th><th>Nom</th><th>Salon</th><th /></tr></thead>
+          <thead><tr><th>N°</th><th>Nom</th><th>Réunion</th><th /></tr></thead>
           <tbody>
             {rooms.map((r, i) => (
               <tr key={r.id}>
@@ -274,7 +281,7 @@ function Running({ v, cmd, journal, code }: { v: MjView; cmd: (c: unknown) => vo
       {running && (v.stage.canReveal || v.stage.canArrive) && (
         <div className="card stage-panel">
           <h2 style={{ marginTop: 0 }}>🎬 Mise en scène</h2>
-          <p className="muted small">À lancer quand tout le monde est prêt devant la TV du salon (ouverte avec « TV du salon »).</p>
+          <p className="muted small">À lancer quand tout le monde est prêt devant la TV (ouverte avec le bouton 📺 en haut de cette page).</p>
           <div className="row">
             {v.stage.canArrive && (
               <button onClick={() => cmd({ type: 'mj.cue', kind: 'arrive' })}>

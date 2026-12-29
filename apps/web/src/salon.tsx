@@ -1,4 +1,4 @@
-import type { Face, SalonInfo } from '@lg/engine';
+import { placeWords, type Face, type SalonInfo } from '@lg/engine';
 import { DoorOpen, Drop, Eyes, Flask, MagicWand, MoonStars, PawPrint, Skull } from '@phosphor-icons/react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Avatar } from './brand';
@@ -12,17 +12,18 @@ const Big = ({ children, cls = '' }: { children: ReactNode; cls?: string }) => <
  * Écran de la TV quand des vivants descendent au salon (loups, Sorcière…).
  * Il n'affiche que ce que ces acteurs ont le droit de voir ; l'arrivée est mise en scène par le MJ.
  */
-export function SalonStage({ salon }: { salon: SalonInfo }) {
-  if (salon.defId === 'wolves.kill') return <WolvesStage salon={salon} />;
-  if (salon.defId === 'witch.potions') return <WitchStage salon={salon} />;
-  return <GenericStage salon={salon} />;
+export function SalonStage({ salon, lobby }: { salon: SalonInfo; lobby?: string }) {
+  const { at } = placeWords(lobby);
+  if (salon.defId === 'wolves.kill') return <WolvesStage salon={salon} at={at} />;
+  if (salon.defId === 'witch.potions') return <WitchStage salon={salon} at={at} />;
+  return <GenericStage salon={salon} at={at} />;
 }
 
-function GenericStage({ salon }: { salon: SalonInfo }) {
+function GenericStage({ salon, at }: { salon: SalonInfo; at: string }) {
   return (
     <Cine>
       <Big><DoorOpen /></Big>
-      <div className="big-text">{salon.cue ? 'Ils sont arrivés au salon' : 'Ils descendent au salon…'}</div>
+      <div className="big-text">{salon.cue ? `Ils sont arrivés ${at}` : `Ils descendent ${at}…`}</div>
       <div className="sub-text">{salon.label}</div>
     </Cine>
   );
@@ -30,7 +31,7 @@ function GenericStage({ salon }: { salon: SalonInfo }) {
 
 // ─────────────────────────── Loups ───────────────────────────
 
-function WolvesStage({ salon }: { salon: SalonInfo }) {
+function WolvesStage({ salon, at }: { salon: SalonInfo; at: string }) {
   const beat = useBeats([0, 3200], salon.cue?.seq ?? 'none');
   useEffect(() => {
     if (!salon.cue) return;
@@ -51,7 +52,7 @@ function WolvesStage({ salon }: { salon: SalonInfo }) {
     );
   return (
     <Cine variant="wolves">
-      <div className="big-text">{chosen ? 'Les loups ont choisi leur proie' : salon.cue ? 'Qui sera leur proie ?' : 'Les loups-garous descendent au salon…'}</div>
+      <div className="big-text">{chosen ? 'Les loups ont choisi leur proie' : salon.cue ? 'Qui sera leur proie ?' : `Les loups-garous descendent ${at}…`}</div>
       {/* Tous les joueurs : les vivants, et les morts en grisé. */}
       <div className="candidates all-players">
         {salon.players.map((c) => (
@@ -68,7 +69,7 @@ function WolvesStage({ salon }: { salon: SalonInfo }) {
 
 // ─────────────────────────── Sorcière ───────────────────────────
 
-function WitchStage({ salon }: { salon: SalonInfo }) {
+function WitchStage({ salon, at }: { salon: SalonInfo; at: string }) {
   const beat = useBeats([0, 3000, 5800, 11200], salon.cue?.seq ?? 'none');
   useEffect(() => {
     if (!salon.cue) return;
@@ -96,7 +97,7 @@ function WitchStage({ salon }: { salon: SalonInfo }) {
     return (
       <Cine variant="violet" back={<div className="bubbles">{[8, 22, 38, 55, 70, 86].map((l, i) => <span key={i} style={{ left: `${l}%`, animationDelay: `${i * 0.8}s` }} />)}</div>}>
         <Big cls="violet"><MagicWand /></Big>
-        <div className="big-text">La Sorcière descend au salon…</div>
+        <div className="big-text">La Sorcière descend {at}…</div>
         <div className="sub-text">Un chaudron bouillonne quelque part…</div>
       </Cine>
     );

@@ -81,7 +81,7 @@ Ces images ne partent pas sur GitHub : `.gitignore` les exclut, parce que le dé
 
 1. Copie le fichier `maison.json` dans `apps/web/public/`.
 2. Lance `pnpm run deploy`.
-3. Dans le lobby du MJ, section **Salles**, touche les pièces où l'on joue, ou clique sur **Choisir … chambres pour moi**. Le plan s'affiche ensuite sur la TV, sur les téléphones et sur l'écran du MJ.
+3. Dans le lobby du MJ, section **Salles**, touche les pièces où l'on joue, ou clique sur **Choisir … chambres pour moi**. Le **lieu de réunion** (vote, loups, Sorcière, morts) est la bibliothèque par défaut ; le menu juste au-dessus du plan permet d'en changer avant de lancer. Le plan s'affiche ensuite sur la TV, sur les téléphones et sur l'écran du MJ.
 
 Comme les illustrations, ce fichier ne part pas sur GitHub : `.gitignore` l'exclut, parce que le dépôt est public et que le plan montre l'intérieur d'une vraie maison. Garde-en une copie. Il est en revanche servi par l'app en ligne, à toute personne qui en connaît l'adresse. Sans ce fichier, l'app affiche sa carte schématique.
 
@@ -89,7 +89,7 @@ Format : `{ "floors": [{ "name", "lvl", "rooms": [{ "id", "name", "type", "x", "
 
 ## 3 quinquies. Tester seul avec le mode essai
 
-1. Crée une partie sur l'ordinateur et ouvre **TV du salon** dans un autre onglet.
+1. Crée une partie sur l'ordinateur et ouvre **📺 TV** dans un autre onglet.
 2. Rejoins la partie avec ton téléphone (ou un autre navigateur).
 3. Dans le lobby du MJ, encart **Mode essai** : clique sur **+5 robots**. Ils apparaissent avec 🤖 sur l'écran du MJ.
 4. Règle les rôles et lance la partie. Les robots votent et agissent au hasard, tout de suite. Si tous les loups sont des robots, ils choisissent eux-mêmes leur victime (pareil pour la Sorcière) ; sinon c'est à toi de saisir, comme MJ.

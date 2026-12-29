@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findSalon, gameRooms, offPlanFloor, parseHouse, placeFloors, suggestRooms, tourOrder, usesHouse, type House } from '../src/house';
+import { defaultLobby, gameRooms, moveLobby, offPlanFloor, parseHouse, placeFloors, suggestRooms, tourOrder, usesHouse, type House } from '../src/house';
 
 // Une maison inventée : le vrai plan n'est jamais dans le dépôt.
 const room = (id: string, name: string, x: number, y: number, type = 'piece') => ({ id, name, type, x, y, w: 4, h: 4 });
@@ -25,7 +25,7 @@ describe('choix des chambres', () => {
   it('fait le tour de la maison, sans les couloirs', () =>
     expect(tourOrder(house).map((r) => r.id)).toEqual(['cave', 'salon', 'cuisine', 'bureau', 'bleue', 'verte', 'wc', 'sdb2', 'sdb']));
   it('propose les chambres d’abord, la cave en dernier, jamais le salon ni les WC', () => {
-    expect(findSalon(house)?.id).toBe('salon');
+    expect(defaultLobby(house)?.id).toBe('salon');
     expect(suggestRooms(house, 3, 'salon')).toEqual(['bleue', 'verte', 'bureau']);
     const all = suggestRooms(house, 20, 'salon');
     expect(all.at(-1)).toBe('cave');
@@ -48,6 +48,19 @@ describe('choix des chambres', () => {
     expect(after.map((r) => r.name)).toEqual(['Salon', 'La mer', 'Chambre verte', 'Tente']);
     expect(new Set(after.map((r) => r.number)).size).toBe(4);
     expect(offPlanFloor(house, after)!.rooms.map((r) => r.id)).toEqual(['tente']);
+  });
+  it('se réunit à la bibliothèque par défaut, sinon au salon', () => {
+    const h = parseHouse({ floors: [{ rooms: [room('s', 'Salon', 0, 0), room('b', 'Bibliothèque', 4, 0)] }] })!;
+    expect(defaultLobby(h)?.id).toBe('b');
+  });
+  it('change de lieu de réunion sans perdre de chambre', () => {
+    const before = [...gameRooms(house, ['bleue', 'bureau'], 'salon', []), { id: 'tente', name: 'Tente', number: 9, isLobby: false }];
+    const ids = (rooms: { id: string; isLobby: boolean }[]) => [rooms.filter((r) => r.isLobby).map((r) => r.id), rooms.filter((r) => !r.isLobby).map((r) => r.id)];
+    expect(ids(moveLobby(house, 'bureau', before))).toEqual([['bureau'], ['salon', 'bleue', 'tente']]);
+    expect(ids(moveLobby(house, 'cuisine', before))).toEqual([['cuisine'], ['bureau', 'bleue', 'tente']]);
+    const outside = moveLobby(house, 'tente', before);
+    expect(ids(outside)).toEqual([['tente'], ['salon', 'bureau', 'bleue']]);
+    expect(ids(moveLobby(house, 'salon', outside))).toEqual([['salon'], ['bureau', 'bleue', 'tente']]);
   });
   it('sait si la partie se joue sur le plan', () => {
     expect(usesHouse(house, gameRooms(house, ['bleue'], 'salon', []))).toBe(true);

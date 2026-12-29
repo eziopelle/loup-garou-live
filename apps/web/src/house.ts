@@ -111,9 +111,10 @@ export function tourOrder(house: House): HouseRoom[] {
   });
 }
 
-export const findSalon = (house: House): HouseRoom | undefined => {
+/** Lieu de réunion par défaut (vote, loups, Sorcière, morts) : la bibliothèque, sinon le salon. */
+export const defaultLobby = (house: House): HouseRoom | undefined => {
   const all = tourOrder(house);
-  return all.find((r) => /^salon/i.test(r.name)) ?? all.find((r) => r.type === 'piece');
+  return all.find((r) => /^biblioth/i.test(r.name)) ?? all.find((r) => /^salon/i.test(r.name)) ?? all.find((r) => r.type === 'piece');
 };
 
 /** Plus le rang est petit, plus la pièce fait une bonne chambre de jeu ; null = jamais proposée d'office. */
@@ -134,6 +135,13 @@ export function suggestRooms(house: House, n: number, lobbyId: string | undefine
     .sort((a, b) => a.k - b.k)
     .slice(0, n)
     .map((x) => x.id);
+}
+
+/** Change le lieu de réunion. S'il servait de chambre, l'ancien lieu prend sa place : le compte de chambres ne bouge pas. */
+export function moveLobby(house: House, lobbyId: string, current: Room[]): Room[] {
+  const old = current.find((r) => r.isLobby)?.id;
+  const picked = current.filter((r) => !r.isLobby).map((r) => r.id);
+  return gameRooms(house, picked.flatMap((id) => (id !== lobbyId ? [id] : old ? [old] : [])), lobbyId, current);
 }
 
 /**
@@ -158,7 +166,7 @@ export function gameRooms(house: House, picked: Iterable<string>, lobbyId: strin
   const out: Room[] = lobby ? [{ id: lobby.id, name: nameOf(lobby), number: 0, isLobby: true }] : [];
   let number = 0;
   for (const r of order) if (want.has(r.id) && r.id !== lobby?.id) out.push({ id: r.id, name: nameOf(r), number: ++number, isLobby: false });
-  for (const r of extra) out.push(r.isLobby ? { ...r, isLobby: !lobby, number: lobby ? ++number : 0 } : { ...r, number: ++number });
+  for (const r of extra) out.push(r.id === lobbyId ? { ...r, isLobby: true, number: 0 } : { ...r, isLobby: false, number: ++number });
   return out;
 }
 

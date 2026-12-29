@@ -12,7 +12,7 @@ export interface Room {
   name: string;
   /** Numéro de la pièce : sert aux voisinages (Montreur d'ours). */
   number: number;
-  /** Le salon. Exactement une pièce l'est. */
+  /** Le lieu de réunion (vote, loups, Sorcière, morts). Exactement une pièce l'est. */
   isLobby: boolean;
 }
 
