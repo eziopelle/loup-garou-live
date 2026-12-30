@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MusicNow, MusicState } from './net';
-import { SCENES, Shuffle, TRACKS, musicCue, trackOf, trackUrl, type MusicView, type TrackId } from './playlist';
+import { CueOnce, SCENES, Shuffle, TRACKS, trackOf, trackUrl, type MusicView, type TrackId } from './playlist';
 import { onSound, useSoundState, type SoundName } from './sound';
 
 const TICK_MS = 50;
@@ -100,6 +100,11 @@ class Jukebox {
     this.current = null;
     this.fadeOut();
     this.tell();
+  }
+
+  /** Ce morceau est-il déjà en cours ? */
+  isPlaying(id: TrackId | undefined) {
+    return id !== undefined && this.current === id;
   }
 
   get isOff() {
@@ -228,8 +233,33 @@ class Jukebox {
   }
 }
 
+/**
+ * Vrai dans un seul onglet TV à la fois : ouvrir la TV deux fois sur l'ordinateur du MJ ne superpose pas
+ * deux musiques. Quand cet onglet se ferme, un autre prend le relais.
+ */
+function useSoleTv(code: string): boolean {
+  const [sole, setSole] = useState(!navigator.locks);
+  useEffect(() => {
+    if (!navigator.locks) return;
+    const waiting = new AbortController();
+    let release = () => {};
+    navigator.locks
+      .request(`lg.music.${code}`, { signal: waiting.signal }, () => {
+        setSole(true);
+        return new Promise<void>((r) => (release = r));
+      })
+      .catch(() => {});
+    return () => {
+      waiting.abort();
+      release();
+      setSole(false);
+    };
+  }, [code]);
+  return sole;
+}
+
 /** Musique de la TV : suit la partie, et obéit au MJ. À monter une seule fois, tant que l'écran est ouvert. */
-export function TvMusic({ v, music, welcome, report }: { v: MusicView & { timer: { deadline: number | null; paused: boolean; remaining: number | null } }; music: MusicState | null; welcome: unknown; report: (now: MusicNow) => void }) {
+export function TvMusic({ code, v, music, welcome, report }: { code: string; v: MusicView & { timer: { deadline: number | null; paused: boolean; remaining: number | null } }; music: MusicState | null; welcome: unknown; report: (now: MusicNow) => void }) {
   const box = useRef<Jukebox | null>(null);
   const sound = useSoundState();
   const view = useRef(v);
@@ -237,10 +267,11 @@ export function TvMusic({ v, music, welcome, report }: { v: MusicView & { timer:
   const seq = useRef<number | null>(null);
 
   // Le lecteur attend l'état du MJ (volume, musique coupée) avant de démarrer.
-  const known = music !== null;
+  const sole = useSoleTv(code);
+  const known = music !== null && sole;
   useEffect(() => {
     if (!known) return;
-    const fired = new Set<string>();
+    const cues = new CueOnce();
     const j = new Jukebox(report);
     box.current = j;
     if (!sound.enabled) j.setMuted(true);
@@ -250,9 +281,10 @@ export function TvMusic({ v, music, welcome, report }: { v: MusicView & { timer:
     const check = () => {
       const { deadline, paused, remaining } = view.current.timer;
       const left = paused ? remaining : deadline === null ? null : deadline - Date.now();
-      const cue = musicCue(view.current, left);
-      if (!cue || fired.has(cue.key)) return false;
-      fired.add(cue.key);
+      const cue = cues.next(view.current, left);
+      if (!cue) return false;
+      // Temps ajouté pendant la musique de fin de vote : si elle joue encore, elle ne repart pas du début.
+      if (cue.scene === 'voteEnd' && j.isPlaying(SCENES.voteEnd[0])) return true;
       j.playList(SCENES[cue.scene]);
       return true;
     };

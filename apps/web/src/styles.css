@@ -618,9 +618,10 @@ button.danger { color: var(--blood-text); }
 .lobby-code { font-weight: 800; font-size: clamp(3rem, 6vw, 7rem); letter-spacing: .18em; color: var(--gold); line-height: 1; font-variant-numeric: tabular-nums; }
 .lobby-players { align-self: stretch; display: flex; flex-direction: column; min-height: 0; }
 .lobby-players h2 { font-family: var(--f-title); font-weight: 900; text-transform: uppercase; letter-spacing: .05em; color: var(--text); font-size: clamp(1.4rem, 2.2vw, 2.6rem); margin: 0 0 clamp(10px, 2vh, 24px); }
-.lobby-mosaic { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(110px, 10vw, 200px), 1fr)); gap: clamp(12px, 1.4vw, 24px); align-content: start; overflow: hidden; }
-.lobby-p { margin: 0; text-align: center; font-weight: 700; font-size: clamp(1rem, 1.3vw, 1.5rem); animation: dropin var(--t-slow) var(--ease-in-em) both; }
-.lobby-av { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r); display: block; margin-bottom: 6px; }
+/* Les rangées se partagent la hauteur : jusqu'à 20 joueurs tiennent sans défiler ni être coupés. */
+.lobby-mosaic { --face: clamp(110px, 12vw, 230px); flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, calc(var(--face) + 2.6rem))); gap: clamp(8px, 1.2vw, 22px); align-content: start; }
+.lobby-p { container-type: size; margin: 0; text-align: center; font-weight: 700; font-size: clamp(1rem, 1.3vw, 1.5rem); animation: dropin var(--t-slow) var(--ease-in-em) both; }
+.lobby-av { width: min(100cqw, 100cqh - 1.6em - 6px, var(--face)); aspect-ratio: 1; object-fit: cover; border-radius: var(--r); display: block; margin: 0 auto 6px; }
 .lobby-p figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── Grands moments ── */

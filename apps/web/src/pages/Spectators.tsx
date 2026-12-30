@@ -46,7 +46,7 @@ export function Spectators() {
 
   return (
     <>
-      <TvMusic v={{ ...v, vote: v.liveVote }} music={game.music} welcome={game.welcome} report={game.reportMusic} />
+      <TvMusic code={code} v={{ ...v, vote: v.liveVote }} music={game.music} welcome={game.welcome} report={game.reportMusic} />
       <Screen v={v} code={code} connected={game.connected} />
     </>
   );

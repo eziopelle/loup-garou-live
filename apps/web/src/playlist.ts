@@ -42,21 +42,43 @@ export type MusicView = Pick<PlanView, 'status' | 'phase' | 'nightNumber' | 'day
   step: { key: string; sub: 'act' | 'return' } | null;
 };
 
+const nightKey = (v: MusicView) => `night:${v.nightNumber}`;
+const voteEndKey = (v: MusicView) => `voteEnd:${v.step?.key}`;
+
 /** Le moment musical en cours, ou null. `left` : temps restant de l'étape, en ms. */
 export function musicCue(v: MusicView, left: number | null): MusicCue | null {
   if (v.status === 'over') return { scene: 'over', key: 'over' };
   if (v.status !== 'running') return null;
   if (v.vote) {
     // Vote secret : `open` est faux pendant le débat, la fin du vote est la courte fenêtre qui suit.
-    return v.vote.open && left !== null && left <= VOTE_END_MS ? { scene: 'voteEnd', key: `voteEnd:${v.step?.key}` } : null;
+    return v.vote.open && left !== null && left <= VOTE_END_MS ? { scene: 'voteEnd', key: voteEndKey(v) } : null;
   }
   if (v.phase === 'night') {
-    if (v.step?.key.endsWith(':witch.potions') && v.step.sub === 'act') return { scene: 'witch', key: `witch:${v.nightNumber}` };
-    return { scene: 'night', key: `night:${v.nightNumber}` };
+    // Retour compris : une Sorcière robot (mode essai) joue si vite que la TV ne verrait pas passer son choix.
+    if (v.step?.key.endsWith(':witch.potions')) return { scene: 'witch', key: `witch:${v.nightNumber}` };
+    return { scene: 'night', key: nightKey(v) };
   }
   const last = v.voteHistory.at(-1);
   if (last && last.day === v.dayNumber && v.phase !== 'dawn') return { scene: 'voted', key: `voted:${v.voteHistory.length}` };
   return null;
+}
+
+/**
+ * Retient les moments déjà lancés. La fin du vote se réarme si le MJ ajoute du temps : sa musique
+ * reviendra quand la nouvelle fin approchera.
+ */
+export class CueOnce {
+  private fired = new Set<string>();
+  /** Le moment à lancer maintenant, ou null s'il n'y en a pas ou s'il l'a déjà été. */
+  next(v: MusicView, left: number | null): MusicCue | null {
+    if (v.vote && left !== null && left > VOTE_END_MS) this.fired.delete(voteEndKey(v));
+    const cue = musicCue(v, left);
+    if (!cue || this.fired.has(cue.key)) return null;
+    this.fired.add(cue.key);
+    // La nuit n'a plus à se lancer après la Sorcière, même si la TV n'en a pas vu le début.
+    if (cue.scene === 'witch') this.fired.add(nightKey(v));
+    return cue;
+  }
 }
 
 /** Tirage au hasard : tous les morceaux passent une fois avant qu'un seul ne revienne. */
