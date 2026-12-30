@@ -698,7 +698,7 @@ export function createEngine(roles: RoleDefinition[] = ALL_ROLES): Engine {
     const c = s.config;
     if (n < MIN_PLAYERS || n > MAX_PLAYERS) errors.push(`Il faut entre ${MIN_PLAYERS} et ${MAX_PLAYERS} joueurs (actuellement ${n}).`);
     const lobbies = c.rooms.filter((r) => r.isLobby);
-    if (lobbies.length !== 1) errors.push('Il faut exactement un salon.');
+    if (lobbies.length !== 1) errors.push('Il faut exactement un lieu de réunion.');
     const rooms = c.rooms.filter((r) => !r.isLobby);
     if (rooms.length < n) errors.push(`Il faut au moins une chambre par joueur (${rooms.length} chambres pour ${n} joueurs).`);
     if (new Set(c.rooms.map((r) => r.id)).size !== c.rooms.length) errors.push('Deux pièces ont le même identifiant.');

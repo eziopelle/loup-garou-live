@@ -1,5 +1,5 @@
 import type { RoleDefinition } from '../definitions.js';
-import { alivePlayers, isWolf } from '../helpers.js';
+import { alivePlayers, isWolf, lobbyWords } from '../helpers.js';
 
 /** « Costaud » : le Colosse, adapté à la maison. */
 export const colossus: RoleDefinition = {
@@ -7,7 +7,7 @@ export const colossus: RoleDefinition = {
   team: 'village',
   name: 'Costaud',
   description:
-    "Si les loups-garous te tuent, tu l'apprends à la fin de leur tour. Ton téléphone te montre les pièces des loups encore en vie : tu as une minute pour en choisir une et y entrer. Le loup de cette pièce meurt avec toi. Vous descendez ensuite tous les deux au salon.",
+    "Si les loups-garous te tuent, tu l'apprends à la fin de leur tour. Ton téléphone te montre les pièces des loups encore en vie : tu as une minute pour en choisir une et y entrer. Le loup de cette pièce meurt avec toi. Vous descendez ensuite tous les deux au lieu de réunion.",
   hooks: {
     onNightKill: (s, self, cause, ctx) => {
       if (cause !== 'wolves' || s.flags.villagePowersLost) return 'keep';
@@ -26,7 +26,7 @@ export const colossus: RoleDefinition = {
       act: 'colossus',
       ret: 'colossusReturn',
       input: 'player',
-      instruction: () => 'Les loups t’ont tué. Choisis la pièce d’un loup et entres-y : il meurt avec toi. Vous descendrez ensuite tous les deux au salon.',
+      instruction: (s) => `Les loups t’ont tué. Choisis la pièce d’un loup et entres-y : il meurt avec toi. Vous descendrez ensuite tous les deux ${lobbyWords(s).at}.`,
       actionTypes: ['strike'],
       targetKind: 'room',
       targets: (s) => [...new Set(alivePlayers(s).filter(isWolf).map((p) => p.roomId!))],

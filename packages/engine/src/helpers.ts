@@ -16,6 +16,22 @@ export const isWolf = (p: Player): boolean => p.roleId === 'werewolf';
 export const bedrooms = (s: GameState): Room[] =>
   s.config.rooms.filter((r) => !r.isLobby).sort((a, b) => a.number - b.number);
 export const lobbyRoom = (s: GameState): Room | undefined => s.config.rooms.find((r) => r.isLobby);
+
+const FEMININE = /^(biblioth[èe]que|salle|cuisine|chambre|cave|v[ée]randa|souillarde|fromagerie|pi[èe]ce|terrasse|grange|cour|buanderie|mezzanine|maison)$/i;
+const MASCULINE = /^(salon|bureau|boudoir|grenier|s[ée]jour|jardin|garage|palier|couloir|hall|sous-sol|dressing|placard)$/i;
+/**
+ * Le lieu de réunion dans une phrase : « à la bibliothèque », « de la bibliothèque », « la bibliothèque ».
+ * Un nom dont on ne connaît pas le genre donne « au lieu de réunion (Nom) », toujours correct.
+ */
+export function placeWords(name = 'Salon'): { at: string; of: string; the: string } {
+  const n = name.trim();
+  const first = n.split(/\s+/)[0] ?? '';
+  const low = n.charAt(0).toLowerCase() + n.slice(1);
+  if (FEMININE.test(first)) return { at: `à la ${low}`, of: `de la ${low}`, the: `la ${low}` };
+  if (MASCULINE.test(first)) return { at: `au ${low}`, of: `du ${low}`, the: `le ${low}` };
+  return { at: `au lieu de réunion (${n})`, of: `du lieu de réunion (${n})`, the: `le lieu de réunion (${n})` };
+}
+export const lobbyWords = (s: GameState) => placeWords(lobbyRoom(s)?.name);
 export const roomOf = (s: GameState, id: RoomId): Room | undefined => s.config.rooms.find((r) => r.id === id);
 
 /** Chambres occupées par un joueur vivant, triées par numéro. */

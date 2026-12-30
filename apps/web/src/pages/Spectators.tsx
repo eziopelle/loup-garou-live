@@ -46,7 +46,7 @@ export function Spectators() {
   if (v.salon)
     return (
       <TvFrame v={v} connected={game.connected} overlay>
-        <SalonStage salon={v.salon} />
+        <SalonStage salon={v.salon} lobby={v.rooms.find((r) => r.isLobby)?.name} />
       </TvFrame>
     );
   if (!v.tvAllowed) return <PlanScreen v={toPlan(v)} code={code} connected={game.connected} />;

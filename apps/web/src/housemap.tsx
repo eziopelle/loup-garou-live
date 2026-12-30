@@ -1,6 +1,9 @@
 import { Bed, Couch, MapPin, MoonStars, Skull, User } from '@phosphor-icons/react';
+import { useMemo } from 'react';
 import { Avatar } from './brand';
 import type { Room } from '@lg/engine';
+import { FloorPlans } from './floorplan';
+import { nameFit, offPlanFloor, placeFloors, useHouse, usesHouse, type House } from './house';
 
 export interface MapPlayer {
   id: string;
@@ -13,14 +16,7 @@ export interface MapPlayer {
 
 type Mode = 'tv' | 'spectator' | 'player';
 
-/**
- * La maison vue du dessus : le salon au centre, les chambres autour.
- *  - 'tv' et 'spectator' : visages des occupants (spectateurs : en temps réel, déplacement de la Voyante compris).
- *  - 'player' : on voit seulement quelles pièces sont occupées, jamais par qui.
- * Quand le vrai plan sera prêt, il suffira de poser /map.jpg dans apps/web/public/ et d'ajuster les
- * positions dans `positionOf` : le reste (occupants, clics) ne change pas.
- */
-export function HouseMap({ rooms, players, mode, myRoomId, selected, onSelect, compact, badge }: {
+interface Props {
   rooms: Room[];
   players: MapPlayer[];
   mode: Mode;
@@ -30,7 +26,95 @@ export function HouseMap({ rooms, players, mode, myRoomId, selected, onSelect, c
   compact?: boolean;
   /** Texte sous le pseudo (vue spectateurs : le rôle). */
   badge?: (p: MapPlayer) => string | null;
-}) {
+}
+
+/**
+ * La carte de la maison :
+ *  - 'tv' et 'spectator' : visages des occupants (spectateurs : en temps réel, déplacement de la Voyante compris).
+ *  - 'player' : on voit seulement quelles pièces sont occupées, jamais par qui.
+ * Avec le plan de la maison (/maison.json) et des pièces choisies dessus, c'est le vrai plan ; sinon, un schéma
+ * avec le salon au centre et les chambres autour.
+ */
+export function HouseMap(props: Props) {
+  const house = useHouse();
+  if (house === undefined) return <div className={`housemap ${props.compact ? 'compact' : ''}`} />;
+  return usesHouse(house, props.rooms) ? <RealMap {...props} house={house} /> : <SchematicMap {...props} />;
+}
+
+function RealMap({ house, rooms, players, mode, myRoomId, selected, onSelect, compact, badge }: Props & { house: House }) {
+  const ids = rooms.map((r) => r.id).join('|');
+  // Seulement les niveaux où l'on joue : les pièces sont d'autant plus grandes à l'écran.
+  const placed = useMemo(() => {
+    const used = house.floors
+      .filter((f) => f.rooms.some((h) => rooms.some((r) => r.id === h.id)))
+      .map((f) => (compact ? { ...f, rooms: f.rooms.filter((r) => r.type !== 'ext') } : f));
+    const off = offPlanFloor(house, rooms);
+    return placeFloors(off ? [...used, off] : used, compact ? 0.85 : 2.15);
+  }, [house, ids, compact]);
+  const byId = new Map(rooms.map((r) => [r.id, r]));
+  const dead = players.filter((p) => !p.alive);
+  const tiny = compact && mode !== 'player';
+
+  return (
+    <FloorPlans
+      placed={placed}
+      className={compact ? 'compact' : ''}
+      tile={(h, style) => {
+        const r = byId.get(h.id);
+        if (!r) {
+          // Pièce hors jeu : juste son nom, en repère, sur les grands écrans.
+          if (compact || !['piece', 'cave'].includes(h.type) || h.w * h.h < 6) return null;
+          return <div key={h.id} className="hm-room off" style={style}><span className="hm-name" style={{ fontSize: `${nameFit(h.name, h.w, 0.5).size}em` }}>{h.name}</span></div>;
+        }
+        if (r.isLobby)
+          return (
+            <div key={r.id} className="hm-room lobby" style={style}>
+              <span className="hm-name"><Couch /> {!compact && r.name}</span>
+              {dead.length > 0 &&
+                (compact ? (
+                  <span className="hm-state"><Skull /> {dead.length}</span>
+                ) : (
+                  <div className="hm-dead" style={{ ['--cols' as string]: Math.max(3, Math.ceil(Math.sqrt(dead.length * 1.8))) }}>
+                    {dead.map((p) => <Avatar key={p.id} p={p} />)}
+                  </div>
+                ))}
+            </div>
+          );
+        // Un joueur qui rend visite à quelqu'un (Voyante, amoureux) s'affiche dans la pièce visitée.
+        const occ = players.filter((p) => p.alive && p.roomId === r.id);
+        const grave = !occ.length && players.some((p) => !p.alive && p.roomId === r.id);
+        // Grand écran : le visage prend la hauteur que laissent le nom de la pièce, le pseudo et le rôle.
+        const title = `${r.number} ${r.name}`;
+        const fit = nameFit(title, h.w, 0.56);
+        const roomy = h.h >= 4.4 && occ.length === 1; // sinon, l'emoji du rôle suffit
+        const face = Math.max(0.9, Math.min((h.w * 0.62) / Math.max(1, occ.length), h.h - 0.4 - fit.lines * fit.size * 1.15 - 0.85 - (badge && roomy ? 0.65 : 0)));
+        const whoSize = (o: MapPlayer) => Math.max(0.45, Math.min(0.68, (h.w / occ.length - 0.3) / ((o.pseudo.length + (badge && !roomy ? 2.5 : 0)) * 0.64)));
+        const cls = ['hm-room', occ.length ? 'occupied' : grave ? 'dead' : 'empty', myRoomId === r.id ? 'mine' : '', selected === r.id ? 'selected' : '', onSelect ? 'tap' : ''].join(' ');
+        return (
+          <button key={r.id} type="button" className={cls} style={style} aria-label={`${r.number}, ${r.name}`} title={r.name} onClick={() => onSelect?.(r.id)} tabIndex={onSelect ? 0 : -1}>
+            {compact && !tiny && <span className="hm-num">{myRoomId === r.id && <MapPin weight="fill" />}{r.number}</span>}
+            {!compact && <span className="hm-name" style={{ fontSize: `${fit.size}em` }}><b className="hm-num">{r.number}</b> {r.name}</span>}
+            {mode === 'player' || !occ.length ? (
+              <span className="hm-state">{occ.length ? <User weight="fill" /> : grave ? <Skull /> : mode === 'player' ? <Bed /> : <MoonStars />}</span>
+            ) : (
+              <span className="hm-faces" style={compact ? undefined : { ['--face' as string]: `${face}em` }}>
+                {occ.map((o) => (
+                  <span key={o.id} className="hm-face">
+                    <Avatar p={o} />
+                    <span className="hm-who" style={compact ? undefined : { fontSize: `${whoSize(o)}em` }}>{!compact && badge && !roomy ? `${badge(o)?.split(' ')[0]} ` : ''}{o.pseudo}</span>
+                    {!compact && badge && roomy && <span className="hm-badge">{badge(o)}</span>}
+                  </span>
+                ))}
+              </span>
+            )}
+          </button>
+        );
+      }}
+    />
+  );
+}
+
+function SchematicMap({ rooms, players, mode, myRoomId, selected, onSelect, compact, badge }: Props) {
   const lobby = rooms.find((r) => r.isLobby);
   const bedrooms = rooms.filter((r) => !r.isLobby).sort((a, b) => a.number - b.number);
   const n = Math.max(1, bedrooms.length);
@@ -49,7 +133,6 @@ export function HouseMap({ rooms, players, mode, myRoomId, selected, onSelect, c
 
   return (
     <div className={`housemap ${compact ? 'compact' : ''}`} style={{ fontSize }}>
-      <span className="map-chip">🏗️ plan en préparation</span>
       <svg className="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
         {bedrooms.map((r, i) => {
           const p = positionOf(i);

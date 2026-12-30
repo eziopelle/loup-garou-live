@@ -1,5 +1,5 @@
 import type { RoleDefinition } from '../definitions.js';
-import { alivePlayers, alivePlayersWithRole, markedForDeath, roleStateOf } from '../helpers.js';
+import { alivePlayers, alivePlayersWithRole, markedForDeath, roleStateOf, lobbyWords } from '../helpers.js';
 
 type WitchState = { lifeUsed: boolean; deathUsed: boolean };
 
@@ -8,7 +8,7 @@ export const witch: RoleDefinition = {
   team: 'village',
   name: 'Sorcière',
   description:
-    'Tu as deux potions, chacune utilisable une fois par partie : la potion de vie sauve la victime des loups, la potion de mort tue le joueur de ton choix. Tu peux utiliser les deux la même nuit. Le MJ te montre la victime au salon.',
+    'Tu as deux potions, chacune utilisable une fois par partie : la potion de vie sauve la victime des loups, la potion de mort tue le joueur de ton choix. Tu peux utiliser les deux la même nuit. Le MJ te montre la victime au lieu de réunion.',
   nightOrder: 30,
   steps: [
     {
@@ -22,7 +22,7 @@ export const witch: RoleDefinition = {
       act: 'witch',
       ret: 'witchReturn',
       input: 'mj',
-      instruction: () => 'Descends au salon sans bruit : le MJ te montre la victime des loups et note tes potions.',
+      instruction: (s) => `Descends ${lobbyWords(s).at} sans bruit : le MJ te montre la victime des loups et note tes potions.`,
       actionTypes: ['save', 'kill'],
       targets: (s, _actor, type) => {
         const witches = alivePlayersWithRole(s, 'witch');

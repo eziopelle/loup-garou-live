@@ -1,4 +1,4 @@
-import { PRE_DAWN_LABEL, type PlayerView, type SpectatorView, type TargetOption } from '@lg/engine';
+import { placeWords, PRE_DAWN_LABEL, type PlayerView, type SpectatorView, type TargetOption } from '@lg/engine';
 import { Check, ClockCounterClockwise, Ghost, HandTap, Heart, MapPin, MapTrifold, MoonStars, Pause, Couch, ShieldCheck, SunHorizon, Television, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -94,7 +94,6 @@ export function Play() {
       {sheet === 'map' && (
         <Sheet title="La maison" onClose={() => setSheet(null)}>
           <PlayerMap v={v} title="" />
-          <p className="muted small" style={{ textAlign: 'center' }}>Le vrai plan de la maison arrive bientôt.</p>
         </Sheet>
       )}
       {sheet === 'votes' && (
@@ -128,6 +127,9 @@ function Lobby({ v, leave }: { v: View; leave: () => void }) {
   );
 }
 
+/** Le lieu de réunion de la partie, prêt à entrer dans une phrase. */
+const lobbyOf = (v: View) => placeWords(v.rooms.find((r) => r.isLobby)?.name);
+
 /** Écran neutre : rien ne distingue un joueur réveillé d'un autre pour quelqu'un qui regarderait. */
 function Neutral({ v }: { v: View }) {
   const night = v.phase === 'night' || v.phase === 'launch' || v.phase === 'return';
@@ -143,7 +145,7 @@ function Neutral({ v }: { v: View }) {
   return (
     <div className={`neutral ${night ? 'is-night' : ''}`}>
       <span className="neutral-icon">{night ? <MoonStars /> : <Couch />}</span>
-      <p className="neutral-title">{night ? 'Ferme les yeux' : 'Rendez-vous au salon'}</p>
+      <p className="neutral-title">{night ? 'Ferme les yeux' : `Rendez-vous ${lobbyOf(v).at}`}</p>
       <p className="muted">{night ? 'Reste dans ta pièce, en silence.' : v.step?.label}</p>
     </div>
   );
@@ -243,7 +245,7 @@ function MyStep({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
       <h2 style={{ marginTop: 0 }}>{st.sub === 'return' ? 'Retour' : st.label}</h2>
       {st.instruction && st.sub === 'act' && <p style={{ fontSize: '1.1rem' }}>{st.instruction}</p>}
       {st.sub === 'return' && <p style={{ fontSize: '1.1rem' }}>Regagne ta pièce sans bruit.</p>}
-      {st.goToLobby && st.sub === 'act' && <p className="badge"><Couch /> Salon</p>}
+      {st.goToLobby && st.sub === 'act' && <p className="badge"><Couch /> {v.rooms.find((r) => r.isLobby)?.name}</p>}
       {(stepId === 'launch' || stepId === 'return' || st.sub === 'return') && (
         <p className="muted small" style={{ margin: 0 }}>Ta pièce est indiquée en haut ; le plan est dans « La carte », en bas.</p>
       )}
@@ -354,22 +356,34 @@ function LastVote({ v }: { v: View }) {
 function Dead({ v, cmd }: { v: View; cmd: (c: unknown) => void }) {
   const sp = v.spectators;
   const [text, setText] = useState('');
+  const [sel, setSel] = useState<string | null>(null);
+  const room = sp?.rooms.find((r) => r.id === sel);
+  const inRoom = sp?.players.filter((p) => p.alive && p.locationId === sel) ?? [];
   const name = (id: string) => v.players.find((p) => p.id === id)?.pseudo ?? '?';
   return (
     <div className="card">
       <h2 style={{ marginTop: 0 }}><Ghost /> Tu es mort·e</h2>
-      <p>Rejoins le salon et suis la partie en silence.</p>
+      <p>Rejoins {lobbyOf(v).the} et suis la partie en silence.</p>
       {sp && (
+        <>
         <HouseMap
           compact
           rooms={sp.rooms}
           mode="spectator"
+          selected={sel}
+          onSelect={(id) => setSel(sel === id ? null : id)}
           players={sp.players.map((p) => ({ id: p.id, pseudo: p.pseudo, photoUrl: p.photoUrl, alive: p.alive, roomId: p.locationId }))}
           badge={(mp) => {
             const p = sp.players.find((x) => x.id === mp.id);
             return p ? `${roleEmoji(p.roleId)} ${roleName(p.roleId)}` : null;
           }}
         />
+        <div className="mapinfo muted">
+          {room
+            ? `${room.name} : ${inRoom.map((p) => `${p.pseudo} (${roleEmoji(p.roleId)} ${roleName(p.roleId)})`).join(', ') || 'personne'}`
+            : 'Touche une pièce pour voir qui s’y trouve.'}
+        </div>
+        </>
       )}
       {sp && v.phase === 'vote' && (
         <>

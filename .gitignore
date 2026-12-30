@@ -8,3 +8,5 @@ apps/web/public/roles/*.jpg
 apps/web/public/roles/*.png
 apps/web/public/roles/*.webp
 apps/web/public/card-back.*
+# Plan de la vraie maison (adresse privée, prénoms) : même règle que les illustrations
+apps/web/public/maison.json
