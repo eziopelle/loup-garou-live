@@ -12,6 +12,9 @@ export const TRACKS = [
   { id: 'death-match', title: '데블스 플랜 데스룸', artist: 'musique de fin de vote' },
   { id: 'chubina', title: 'Chubina', artist: 'Slowed' },
   { id: 'stay-the-same', title: 'Stay The Same', artist: 'Instrumental' },
+  { id: 'ezra-was-right', title: 'Ezra was Right', artist: 'Grandbrothers' },
+  { id: 'dichotomy', title: 'Dichotomy', artist: 'Cospe' },
+  { id: 'panorama', title: 'Panorama', artist: 'au hasard' },
 ] as const satisfies readonly { id: string; title: string; artist: string }[];
 export type TrackId = (typeof TRACKS)[number]['id'];
 export const trackUrl = (id: TrackId) => `/music/${id}.mp3`;
