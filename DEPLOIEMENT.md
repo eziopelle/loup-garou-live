@@ -87,6 +87,14 @@ Comme les illustrations, ce fichier ne part pas sur GitHub : `.gitignore` l'excl
 
 Format : `{ "floors": [{ "name", "lvl", "rooms": [{ "id", "name", "type", "x", "y", "w", "h" }], "doors": [{ "room", "wall", "pos", "w", "kind" }] }] }`, en mètres. C'est celui de l'export de l'éditeur « Plan de la maison ».
 
+## 3 quater bis. Mettre les musiques
+
+1. Copie les fichiers `.mp3` dans `apps/web/public/music/` (les noms attendus sont dans `LISEZMOI.txt`, dans ce dossier).
+2. Lance `pnpm run deploy`.
+3. Pendant la partie, ouvre **📺 TV** et clique une fois sur la page : la musique ne sort que de cet écran. Le MJ la pilote avec la barre **🎵** en bas de son écran.
+
+Comme les illustrations, ces fichiers ne partent pas sur GitHub. Pour changer le morceau d'un moment ou en ajouter un, modifie `apps/web/src/playlist.ts`.
+
 ## 3 quinquies. Tester seul avec le mode essai
 
 1. Crée une partie sur l'ordinateur et ouvre **📺 TV** dans un autre onglet.

@@ -35,6 +35,8 @@ pnpm run deploy        # déploiement sur Cloudflare (offre gratuite), voir DEPL
 - `/plan/:code` : le plan seul (QR code géant au lobby, pièces et occupants, morts au salon, timer, pause, plein écran)
 - `/tv/:code` : TV du salon, depuis l'ordinateur du MJ (l'écran affiché en permanence : plan, mises en scène du salon, et la nuit, quand seuls les morts regardent, rôles et positions)
 
+La musique sort de `/tv` et suit la partie (nuit, Sorcière, fin du vote, vote validé, victoire), au hasard le reste du temps ; le MJ peut lancer n'importe quel morceau depuis la barre en bas de son écran. Morceaux et moments : `apps/web/src/playlist.ts` ; fichiers `.mp3` locaux, jamais dans le dépôt (voir DEPLOIEMENT.md).
+
 La carte affiche le vrai plan de la maison si `apps/web/public/maison.json` existe (fichier local, jamais dans le dépôt : voir DEPLOIEMENT.md), sinon un schéma avec le salon au centre.
 
 ## Le moteur en bref

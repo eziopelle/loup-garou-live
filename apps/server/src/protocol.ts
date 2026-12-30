@@ -13,11 +13,30 @@ type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type PlayerCommand = Without<Extract<Command, { type: 'player.action' | 'player.vote' | 'player.leave' | 'dead.chat' }>, 'playerId'>;
 export type MjCommand = Exclude<Extract<Command, { type: `mj.${string}` }>, { type: 'mj.start' }> | { type: 'mj.start' };
 
+/** Musique de la TV, réglée par le MJ. `seq` change à chaque ordre (morceau choisi, suivant, arrêt, reprise). */
+export interface MusicState {
+  seq: number;
+  on: boolean;
+  /** 0 à 100. */
+  volume: number;
+  /** Morceau demandé par le dernier ordre ; null : au hasard. */
+  track: string | null;
+}
+export interface MusicNow {
+  track: string | null;
+  status: string;
+  /** Morceaux dont le fichier n'est pas déployé. */
+  missing: string[];
+}
+export type MusicCommand = { type: 'mj.music' } & ({ op: 'play'; track: string } | { op: 'next' | 'stop' } | { op: 'volume'; volume: number });
+
 /** Messages client → serveur */
 export type ClientMessage =
   | { t: 'hello'; role: 'player' | 'mj' | 'plan' | 'spectators'; token?: string }
   | { t: 'join'; pseudo: string; photo?: string | null }
-  | { t: 'cmd'; cmd: PlayerCommand | MjCommand };
+  | { t: 'cmd'; cmd: PlayerCommand | MjCommand | MusicCommand }
+  /** La TV dit au MJ ce qu'elle joue. */
+  | { t: 'music.now'; now: MusicNow };
 
 /** Messages serveur → client */
 export type ServerMessage =
@@ -26,6 +45,10 @@ export type ServerMessage =
   | { t: 'signal'; seq: number; type: string; payload: Record<string, unknown>; at: number; visibility?: Visibility }
   /** Journal complet, envoyé au seul MJ à la connexion ; la suite arrive par les signaux. */
   | { t: 'journal'; events: GameEvent[] }
+  /** MJ et TV du salon seulement. */
+  | { t: 'music'; music: MusicState }
+  /** MJ seulement ; null : aucune TV connectée. */
+  | { t: 'music.now'; now: MusicNow | null }
   | { t: 'error'; code: string; message: string }
   | { t: 'bye'; reason: string };
 

@@ -31,7 +31,7 @@ function ac(): AudioContext | null {
 /** Les navigateurs exigent un geste de l'utilisateur avant le premier son. */
 export function unlockSound() {
   const c = ac();
-  if (c && c.state !== 'running') void c.resume();
+  if (c && c.state !== 'running') void c.resume().then(notify);
   notify();
 }
 export const soundReady = () => !!ctx && ctx.state === 'running';
@@ -228,9 +228,17 @@ const SYNTH: Record<SoundName, (c: AudioContext, t: number) => void> = {
   },
 };
 
+const soundListeners = new Set<(name: SoundName) => void>();
+/** Prévient à chaque effet sonore joué (la musique baisse pendant ce temps). */
+export function onSound(l: (name: SoundName) => void): () => void {
+  soundListeners.add(l);
+  return () => void soundListeners.delete(l);
+}
+
 export function play(name: SoundName, delayMs = 0) {
   if (!enabled || !isTv) return;
   const go = () => {
+    soundListeners.forEach((l) => l(name));
     void override(name).then((url) => {
       if (url) {
         const a = new Audio(url);

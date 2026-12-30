@@ -1,0 +1,11 @@
+Dépose ici les musiques de la partie (elles ne partent pas sur GitHub, le dépôt est public).
+La liste des morceaux et le moment où chacun se lance sont dans apps/web/src/playlist.ts.
+Un fichier absent est simplement sauté ; l'écran du MJ le signale.
+
+burlesque.mp3                    Burlesque (National Sweetheart) : début de chaque nuit
+echo-sax-end.mp3                 Echo Sax End (Caleb Arredondo) : tour de la Sorcière
+death-match.mp3                  데블스 플랜 데스룸 OST : fin du vote
+tales-from-southern-mexico.mp3   Tales from Southern Mexico (Jimena Contreras) : vote validé
+feeling-blue.mp3                 Feeling Blue (Caleb Arredondo) : fin de partie
+chubina.mp3                      Chubina (Slowed)
+stay-the-same.mp3                Stay The Same (Instrumental)

@@ -13,7 +13,7 @@ import {
   type GameState,
   type Result,
 } from '@lg/engine';
-import { MAX_PHOTO_CHARS, type ClientMessage, type Identity, type ServerMessage } from './protocol.js';
+import { MAX_PHOTO_CHARS, type ClientMessage, type Identity, type MusicNow, type MusicState, type ServerMessage } from './protocol.js';
 import type { Store } from './store.js';
 
 /** Une connexion WebSocket, quelle que soit la plateforme (Durable Object ou tests). */
@@ -36,6 +36,7 @@ export interface HostEnv {
 }
 
 const engine = createEngine();
+const isTrackId = (t: unknown): t is string => typeof t === 'string' && /^[\w-]{1,60}$/.test(t);
 
 /** Données d'une partie effacées 2 jours après la dernière activité. */
 export const EXPIRY_MS = 2 * 24 * 3600 * 1000;
@@ -108,6 +109,8 @@ export class GameHost {
         return this.join(sock, msg);
       case 'cmd':
         return this.command(sock, msg.cmd as Record<string, unknown>);
+      case 'music.now':
+        return this.musicReport(sock, msg.now);
       default:
         return this.send(sock, { t: 'error', code: 'BAD_MESSAGE', message: 'Type de message inconnu' });
     }
@@ -121,7 +124,9 @@ export class GameHost {
         return this.send(sock, { t: 'error', code: 'BAD_TOKEN', message: 'Jeton du MJ invalide' });
       sock.setIdentity({ kind: msg.role });
       this.send(sock, { t: 'welcome', role: msg.role, code });
+      this.send(sock, { t: 'music', music: this.music() });
       if (msg.role === 'mj') {
+        this.send(sock, { t: 'music.now', now: this.musicNow() });
         this.send(sock, { t: 'journal', events: store.events() });
       }
       return this.sendView(sock);
@@ -168,6 +173,7 @@ export class GameHost {
     const type = String(cmd?.type ?? '');
     if (id?.kind === 'mj' && type === 'mj.addBots') return this.addBots(sock, Number(cmd.count ?? 1));
     if (id?.kind === 'mj' && type === 'mj.removeBots') return this.removeBots(sock);
+    if (id?.kind === 'mj' && type === 'mj.music') return this.musicCommand(sock, cmd);
     if (id?.kind === 'mj' && type.startsWith('mj.')) {
       const full = (type === 'mj.start' ? { ...cmd, seed: this.env.randomSeed() } : cmd) as Command;
       this.apply(full, sock, () => {
@@ -183,6 +189,48 @@ export class GameHost {
       return;
     }
     this.send(sock, { t: 'error', code: 'FORBIDDEN', message: 'Commande non autorisée' });
+  }
+
+  // --- Musique : hors du moteur, elle ne change rien à la partie ------------
+
+  private music(): MusicState {
+    const raw = this.env.store.getMeta('music');
+    return raw ? (JSON.parse(raw) as MusicState) : { seq: 0, on: true, volume: 60, track: null };
+  }
+
+  private musicNow(): MusicNow | null {
+    const raw = this.env.store.getMeta('musicNow');
+    return raw ? (JSON.parse(raw) as MusicNow | null) : null;
+  }
+
+  private musicCommand(sock: Socket, cmd: Record<string, unknown>) {
+    const m = this.music();
+    if (cmd.op === 'play' && isTrackId(cmd.track)) Object.assign(m, { seq: m.seq + 1, on: true, track: cmd.track });
+    else if (cmd.op === 'next' || cmd.op === 'stop') Object.assign(m, { seq: m.seq + 1, on: cmd.op === 'next', track: null });
+    else if (cmd.op === 'volume' && Number.isFinite(cmd.volume)) m.volume = Math.max(0, Math.min(100, Math.round(cmd.volume as number)));
+    else return this.send(sock, { t: 'error', code: 'BAD_MUSIC', message: 'Ordre musical inconnu' });
+    this.env.store.setMeta('music', JSON.stringify(m));
+    this.sendTo(['mj', 'spectators'], { t: 'music', music: m });
+  }
+
+  /** La TV dit ce qu'elle joue : gardé pour le MJ, même s'il recharge sa page. */
+  private musicReport(sock: Socket, now: MusicNow) {
+    if (sock.identity()?.kind !== 'spectators')
+      return this.send(sock, { t: 'error', code: 'FORBIDDEN', message: 'Commande non autorisée' });
+    this.setMusicNow({
+      track: isTrackId(now?.track) ? now.track : null,
+      status: String(now?.status ?? '').slice(0, 20),
+      missing: Array.isArray(now?.missing) ? now.missing.filter(isTrackId).slice(0, 100) : [],
+    });
+  }
+
+  private setMusicNow(now: MusicNow | null) {
+    this.env.store.setMeta('musicNow', JSON.stringify(now));
+    this.sendTo(['mj'], { t: 'music.now', now });
+  }
+
+  private sendTo(kinds: Identity['kind'][], msg: ServerMessage) {
+    for (const s of this.env.sockets()) if (kinds.includes(s.identity()?.kind ?? 'guest')) this.send(s, msg);
   }
 
   /** Mode essai : ajoute des joueurs fictifs, joués au hasard par le serveur. */
@@ -236,7 +284,9 @@ export class GameHost {
 
   onClose(sock: Socket): void {
     const id = sock.identity();
-    if (id?.kind !== 'player' || !this.exists()) return;
+    if (!this.exists()) return;
+    if (id?.kind === 'spectators' && !this.env.sockets().some((s) => s !== sock && s.identity()?.kind === 'spectators')) this.setMusicNow(null);
+    if (id?.kind !== 'player') return;
     const stillOpen = this.env
       .sockets()
       .some((s) => s !== sock && s.identity()?.kind === 'player' && (s.identity() as { playerId: string }).playerId === id.playerId);

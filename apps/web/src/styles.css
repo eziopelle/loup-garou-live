@@ -854,3 +854,16 @@ button.hm-room:active:not(:disabled) { transform: none; }
 .picker .hm-num { font-size: 1.1em; }
 .picker-count { font-weight: 700; color: var(--accent-2); }
 .picker-count.missing { color: var(--warn); }
+
+/* ═════════════ Musique : barre fixe de l'écran du MJ ═════════════ */
+main.with-music { padding-bottom: 180px; }
+.music-bar { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 2px solid var(--hair); }
+.music-main, .music-list { max-width: 960px; margin: 0 auto; }
+.music-main { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.music-now { flex: 1 1 220px; min-width: 0; font-weight: 700; }
+.music-vol { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .8125rem; color: var(--muted); }
+.music-vol input { width: 120px; padding: 0; accent-color: var(--accent); }
+.music-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; max-height: 50dvh; overflow-y: auto; padding-bottom: 12px; }
+.music-list button { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; text-transform: none; letter-spacing: 0; }
+.music-list small { opacity: .75; font-weight: 500; }
+.music-list p { grid-column: 1 / -1; margin: 4px 0 0; }
