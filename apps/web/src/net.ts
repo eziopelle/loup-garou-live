@@ -13,6 +13,20 @@ export interface ServerError {
   message: string;
 }
 
+/** Réglage de la musique par le MJ ; `seq` change à chaque ordre (morceau choisi, suivant, arrêt, reprise). */
+export interface MusicState {
+  seq: number;
+  on: boolean;
+  volume: number;
+  track: string | null;
+}
+/** Ce que joue la TV, renvoyé au MJ. null : aucune TV connectée. */
+export interface MusicNow {
+  track: string | null;
+  status: 'playing' | 'loading' | 'stopped' | 'muted' | 'blocked' | 'missing';
+  missing: string[];
+}
+
 // --- Jetons gardés sur l'appareil -------------------------------------------
 const key = (kind: 'player' | 'mj', code: string) => `lg.${kind}.${code}`;
 export const tokens = {
@@ -44,6 +58,9 @@ export function useGame<V = any>(code: string, role: Role) {
   const [signals, setSignals] = useState<{ type: string; payload: any; at: number }[]>([]);
   /** MJ seulement : journal complet (reçu à la connexion, puis complété par les signaux). */
   const [journal, setJournal] = useState<GameEvent[]>([]);
+  /** MJ et TV : musique de la soirée. */
+  const [music, setMusic] = useState<MusicState | null>(null);
+  const [musicNow, setMusicNow] = useState<MusicNow | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
@@ -57,6 +74,8 @@ export function useGame<V = any>(code: string, role: Role) {
 
     const onMessage = (msg: any) => {
       if (msg.t === 'view') setView(msg.view);
+      else if (msg.t === 'music') setMusic(msg.music);
+      else if (msg.t === 'music.now') setMusicNow(msg.now);
       else if (msg.t === 'journal') setJournal(msg.events);
       else if (msg.t === 'welcome') {
         setWelcome(msg);
@@ -159,7 +178,13 @@ export function useGame<V = any>(code: string, role: Role) {
   }, []);
   const cmd = useCallback((c: unknown) => send({ t: 'cmd', cmd: c }), [send]);
 
-  return { view, welcome, error, connected, signals, journal, send, cmd, clearError: () => setError(null) };
+  /** La TV dit ce qu'elle joue (rien à signaler si la connexion est coupée : elle le redira en revenant). */
+  const reportMusic = useCallback((now: MusicNow) => {
+    const ws = wsRef.current;
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'music.now', now }));
+  }, []);
+
+  return { view, welcome, error, connected, signals, journal, music, musicNow, reportMusic, send, cmd, clearError: () => setError(null) };
 }
 
 /** Temps restant avant une deadline du serveur, rafraîchi chaque seconde. */

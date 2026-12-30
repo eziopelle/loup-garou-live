@@ -7,6 +7,7 @@ import { fmt, tokens, useCountdown, useGame } from '../net';
 import { winnerText } from '../components';
 import { BrandBar, Avatar } from '../brand';
 import { MasterBadge } from './Join';
+import { MusicBar } from './MjMusic';
 import { MasterPicker, VillageAdmin } from './MjVillage';
 import { roleEmoji } from '../roles';
 import { HouseMap } from '../housemap';
@@ -31,7 +32,7 @@ export function Mj() {
   const s = v.state;
 
   return (
-    <main>
+    <main className="with-music">
       <BrandBar right={<span className="muted small"><span className={`dot ${game.connected ? '' : 'off'}`} />{PHASE_LABELS[s.phase] ?? s.phase}</span>} />
       <h1>🎲 Partie <span className="big">{code}</span></h1>
       <div className="row">
@@ -41,6 +42,7 @@ export function Mj() {
       {game.error && <div className="error">{game.error.message}</div>}
       {s.status !== 'lobby' && s.config.master && <MasterBadge master={s.config.master} />}
       {s.status === 'lobby' ? <Lobby v={v} code={code} cmd={game.cmd} /> : <Running v={v} cmd={game.cmd} journal={game.journal} code={code} />}
+      <MusicBar music={game.music} now={game.musicNow} cmd={game.cmd} />
     </main>
   );
 }

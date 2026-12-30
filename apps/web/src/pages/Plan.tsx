@@ -1,7 +1,7 @@
 import type { GameMaster, PlanView, PublicPlayer } from '@lg/engine';
 import { CornersOut, DeviceMobile, Pause } from '@phosphor-icons/react';
 import QRCode from 'qrcode';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { Avatar, Logo, Signature } from '../brand';
 import { DawnWaiting, DeathReveal, VerdictReveal, deathsOfDawn, useVerdict } from '../cinema';
@@ -12,7 +12,7 @@ import { MotionToggle, SealOverlay, useIdle, useSealTransition } from '../motion
 import { fmt, useCountdown, useGame } from '../net';
 import { SoundToggle, play, useTvSound } from '../sound';
 import { Sunrise, useSunrise } from '../sunrise';
-import { PlayersBoard, VoteBoard } from '../votes';
+import { PlayersBoard, VoteBoard, gridShape } from '../votes';
 import { MasterBadge } from './Join';
 import { useWakeLock } from '../wakelock';
 
@@ -150,6 +150,7 @@ function LobbyBoard({ code, players, master }: { code: string; players: PublicPl
     void QRCode.toDataURL(url, { margin: 1, width: 720, color: { dark: '#0a2119', light: '#f3efe0' } }).then(setQr);
   }, [url]);
   // Un « pop » à chaque arrivée.
+  const { cols, rows } = gridShape(players.length);
   const count = useRef(players.length);
   useEffect(() => {
     if (players.length > count.current) play('pop');
@@ -174,7 +175,7 @@ function LobbyBoard({ code, players, master }: { code: string; players: PublicPl
           <h2>{players.length} joueur{players.length > 1 ? 's' : ''} au village</h2>
           {master && <MasterBadge master={master} big />}
         </div>
-        <div className="lobby-mosaic">
+        <div className="lobby-mosaic" style={{ '--cols': cols, '--rows': rows } as CSSProperties}>
           {players.map((p) => (
             <figure key={p.id} className="lobby-p">
               <Avatar p={p} className="lobby-av" />

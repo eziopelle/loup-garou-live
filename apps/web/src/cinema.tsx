@@ -198,6 +198,9 @@ export interface Verdict {
   seq: number;
   kind: 'eliminated' | 'spared' | 'nobody';
   who: Dead | null;
+  /** Le rôle ne sera pas dévoilé : la Servante l'a pris (son pseudo, s'il est connu). */
+  hidden: boolean;
+  maid: string | null;
 }
 
 const VERDICT_MS = 13_000;
@@ -211,24 +214,30 @@ export function useVerdict(announcements: Announcement[], players: PublicPlayer[
   const baseline = useRef<number | null>(null);
   if (baseline.current === null) baseline.current = last?.seq ?? 0;
   const [active, setActive] = useState<number | null>(null);
+  const since = useRef(0);
+  const waited = useRef(false);
   const id = last ? ((last.payload.eliminated ?? last.payload.spared ?? null) as string | null) : null;
   const p = id ? players.find((x) => x.id === id) : undefined;
   const death = id && last ? announcements.find((a) => a.type === 'death' && a.seq > last.seq && a.payload.playerId === id) : undefined;
   const role = (death?.payload.role as string | null) ?? p?.revealedRole ?? null;
-  const waitingRole = Boolean(last?.payload.eliminated) && !role;
+  // Mort annoncée sans rôle : la Servante l'a pris, il n'y a plus rien à attendre.
+  const hidden = Boolean(death) && !role;
+  const took = hidden ? announcements.find((a) => a.type === 'maid.took' && a.seq > last!.seq) : undefined;
+  const waitingRole = Boolean(last?.payload.eliminated) && !role && !hidden;
   useEffect(() => {
     if (!last || last.seq <= baseline.current!) return;
     baseline.current = last.seq;
+    since.current = Date.now();
     setActive(last.seq);
     if ('vibrate' in navigator) navigator.vibrate([300, 150, 300]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last?.seq]);
   // Fin de l'animation : 13 s ; si le rôle est retenu (pause de la Servante), 7 s après sa révélation (40 s au plus).
-  const waited = useRef(false);
+  // Si la Servante agit tout de suite, l'animation va quand même à son terme.
   useEffect(() => {
     if (active === null) return;
     if (waitingRole) waited.current = true;
-    const ms = waitingRole ? 40_000 : waited.current ? 7_000 : VERDICT_MS;
+    const ms = waitingRole ? 40_000 : waited.current ? Math.max(7_000, VERDICT_MS - (Date.now() - since.current)) : VERDICT_MS;
     const t = setTimeout(() => {
       setActive(null);
       waited.current = false;
@@ -240,6 +249,8 @@ export function useVerdict(announcements: Announcement[], players: PublicPlayer[
     seq: last.seq,
     kind: last.payload.eliminated ? 'eliminated' : last.payload.spared ? 'spared' : 'nobody',
     who: p ? { id: p.id, pseudo: p.pseudo, photoUrl: p.photoUrl, role } : null,
+    hidden,
+    maid: players.find((x) => x.id === took?.payload.playerId)?.pseudo ?? null,
   };
 }
 
@@ -290,6 +301,14 @@ export function VerdictReveal({ verdict, compact }: { verdict: Verdict; compact?
         <Face d={w} className="face-xl dying" />
         <div className="display-name">{w.pseudo}</div>
         <div className="sub-text">est éliminé(e) par le village…</div>
+      </Cine>
+    );
+  if (verdict.hidden)
+    return (
+      <Cine variant="blood" compact={compact}>
+        <div className="display-name sm">{w.pseudo}</div>
+        <div className="big-text">Son rôle reste secret…</div>
+        {verdict.maid && <div className="sub-text">{verdict.maid} était la Servante dévouée : elle prend son rôle.</div>}
       </Cine>
     );
   return (

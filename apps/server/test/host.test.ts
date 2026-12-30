@@ -450,3 +450,42 @@ describe('Mode essai', () => {
     expect(mj.lastView().state.players).toHaveLength(0);
   });
 });
+
+describe('Musique', () => {
+  const last = (s: FakeSocket, t: string) => [...s.inbox].reverse().find((m) => m.t === t) as any;
+  it('le MJ commande la TV, qui lui dit ce qu’elle joue ; la partie n’en sait rien', () => {
+    const { srv, mj, mjToken } = setup();
+    const [phone] = joinPlayers(srv, 1);
+    const tv = srv.connect();
+    tv.msg({ t: 'hello', role: 'spectators', token: mjToken });
+    expect(last(tv, 'music').music).toEqual({ seq: 0, on: true, volume: 60, track: null });
+    expect(last(mj, 'music.now').now).toBeNull();
+
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.music', op: 'play', track: 'chubina' } });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.music', op: 'volume', volume: 250 } });
+    expect(last(tv, 'music').music).toEqual({ seq: 1, on: true, volume: 100, track: 'chubina' });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.music', op: 'stop' } });
+    expect(last(tv, 'music').music).toMatchObject({ seq: 2, on: false, track: null });
+    mj.msg({ t: 'cmd', cmd: { type: 'mj.music', op: 'play', track: '../x' } });
+    expect(mj.lastError()?.code).toBe('BAD_MUSIC');
+
+    tv.msg({ t: 'music.now', now: { track: 'chubina', status: 'playing', missing: ['burlesque', 3] } });
+    expect(last(mj, 'music.now').now).toEqual({ track: 'chubina', status: 'playing', missing: ['burlesque'] });
+    // Réglage gardé après un redémarrage du serveur.
+    srv.restart();
+    const mj2 = srv.connect();
+    mj2.msg({ t: 'hello', role: 'mj', token: mjToken });
+    expect(last(mj2, 'music').music).toMatchObject({ seq: 2, volume: 100 });
+    expect(last(mj2, 'music.now').now.track).toBe('chubina');
+
+    // Un joueur ne commande rien et ne reçoit rien.
+    phone!.sock.msg({ t: 'cmd', cmd: { type: 'mj.music', op: 'stop' } });
+    expect(phone!.sock.lastError()?.code).toBe('FORBIDDEN');
+    phone!.sock.msg({ t: 'music.now', now: { track: 'chubina', status: 'playing', missing: [] } });
+    expect(phone!.sock.lastError()?.code).toBe('FORBIDDEN');
+    expect(phone!.sock.inbox.some((m) => m.t.startsWith('music'))).toBe(false);
+
+    tv.close();
+    expect(last(mj2, 'music.now').now).toBeNull();
+  });
+});

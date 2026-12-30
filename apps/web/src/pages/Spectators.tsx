@@ -4,6 +4,7 @@ import { Logo, Signature } from '../brand';
 import { HouseMap } from '../housemap';
 import { PHASE_LABELS, roleName } from '../labels';
 import { tokens, useGame } from '../net';
+import { TvMusic } from '../music';
 import { roleEmoji } from '../roles';
 import { SalonStage } from '../salon';
 import { PlanScreen, TvFrame, TvTimer } from './Plan';
@@ -43,16 +44,25 @@ export function Spectators() {
   if (!tokens.get('mj', code)) return <main><div className="error">À ouvrir depuis l’ordinateur du MJ.</div></main>;
   if (!v) return <main className="tv"><p className="muted">Connexion…</p></main>;
 
+  return (
+    <>
+      <TvMusic code={code} v={{ ...v, vote: v.liveVote }} music={game.music} welcome={game.welcome} report={game.reportMusic} />
+      <Screen v={v} code={code} connected={game.connected} />
+    </>
+  );
+}
+
+function Screen({ v, code, connected }: { v: SpectatorView; code: string; connected: boolean }) {
   if (v.salon)
     return (
-      <TvFrame v={v} connected={game.connected} overlay>
+      <TvFrame v={v} connected={connected} overlay>
         <SalonStage salon={v.salon} lobby={v.rooms.find((r) => r.isLobby)?.name} />
       </TvFrame>
     );
-  if (!v.tvAllowed) return <PlanScreen v={toPlan(v)} code={code} connected={game.connected} />;
+  if (!v.tvAllowed) return <PlanScreen v={toPlan(v)} code={code} connected={connected} />;
 
   return (
-    <TvFrame v={v} connected={game.connected}>
+    <TvFrame v={v} connected={connected}>
       <main className="tv plan night">
         <header className="tv-head">
           <Logo size={56} glow />

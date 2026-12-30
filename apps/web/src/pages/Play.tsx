@@ -29,6 +29,8 @@ export function Play() {
   const [sheet, setSheet] = useState<'map' | 'votes' | null>(null);
   const verdict = useVerdict(v?.announcements ?? [], v?.players ?? []);
   // Les grands moments se regardent sur la TV : le téléphone devient une simple manette.
+  // Sauf pour qui doit agir maintenant : la Servante n'a que cette pause pour prendre le rôle, le Chasseur a peu de temps pour tirer.
+  const mustAct = v?.myStep?.input === 'player' && v.myStep.sub === 'act';
   const dawnShow = v?.status === 'running' && v.phase === 'dawn' && (v.dawnHeld || v.cue?.kind === 'dawn.reveal');
 
   if (game.welcome?.role === 'guest' || game.error?.code === 'BYE')
@@ -61,7 +63,7 @@ export function Play() {
           {game.error && <div className="error">{game.error.message}</div>}
           {v.status === 'over' ? (
             <GameOver winner={v.winner} players={v.players} />
-          ) : verdict || dawnShow ? (
+          ) : (verdict && !mustAct) || dawnShow ? (
             <LookAtTv />
           ) : (
             <>

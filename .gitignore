@@ -10,3 +10,5 @@ apps/web/public/roles/*.webp
 apps/web/public/card-back.*
 # Plan de la vraie maison (adresse privée, prénoms) : même règle que les illustrations
 apps/web/public/maison.json
+# Musiques (droits d'auteur) : même règle, le dépôt est public
+apps/web/public/music/*.mp3
